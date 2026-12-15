@@ -16,8 +16,13 @@ These marimo notebooks implement the staged workflow in `docs/lora-plan.md` for 
    - Attaches BF16 LoRA (`r=32, alpha=64, lr=2e-4`) across all 12 text linear modules including all 5 GDN projections (`in_proj_qkv, in_proj_z, in_proj_b, in_proj_a, out_proj`) on `qvac/BotPsy-0.8B`, trains 16 steps, saves & reloads the adapter, generates on 3 prompts, and optionally tests BF16 merge -> `Q4_K_M` GGUF export.
    - Writes gitignored artifacts to `outputs/nb2/`.
 
-3. **`03_lora_training.py` — Full LoRA Training & Evaluation *(Pending)***
-   - Intentionally deferred until Notebooks 1 and 2 are validated on Molab's Blackwell GPU.
+3. **`03_lora_training.py` — Full BF16 LoRA Training, Optional GGUF/HF Export & Non-Inferiority Eval**
+   - Loads train/val splits from local Parquet/JSONL or a private HF dataset repo (`HF_TOKEN` from env/Molab Secrets).
+   - Uses the exact same stripped, byte-stable student rendering and assistant-only loss masking as NB2 (`enable_thinking=False`, auto-measured `max_seq_len` with zero truncation).
+   - Trains BF16 LoRA (`r=32, alpha=64, lr=2e-4`, all 12 text linear modules including all 5 GDN projections, cosine + 5% warmup, effective batch 16–32, 2–3 epochs with early stop on val loss) across seeds `7, 42, 123`, with optional rank/LR sweep (`r ∈ {16, 32, 64}`, `lr ∈ {1e-4, 2e-4, 4e-4}`).
+   - Saves adapters to `outputs/nb3/`, optionally merges BF16 -> `Q4_K_M` GGUF and pushes to a private HF model repo.
+   - Runs in-process evaluation via `evals/baseline.py` (`B-full` vs `L-stripped` required; `B-stripped` and `L-full` optional switches) with `extractWhen` ON by default in `L-stripped` and Wilson 95% CIs against the proposed `-2.0 pt` non-inferiority margin.
+   - *Note: The full 7,500-prompt labeling run is not part of these notebooks.*
 
 ## Molab Setup Notes
 
