@@ -109,7 +109,7 @@ def _(mo):
 
     1. **`Qwen/Qwen3.5-0.8B` (base menu)** — menu prompt + JSON reply, thinking off.
     2. **`qvac/BotPsy-0.8B` (QVAC menu)** — same menu prompt for a direct comparison against base Qwen3.5.
-    3. **`qvac/BotPsy-0.8B` + Hermit skills** — native tool calling with Hermit's 10 `firstWinSkills` schemas + thinking on.
+    3. **`qvac/BotPsy-0.8B` + Hermit skills** — native tool calling with Hermit's `menu` prompt (13 examples), two-phase thinking (256-token budget + 512-token answer), and BotPsy's official sampling (`T=0.3`, `top_p=0.95`, `top_k=20`, `presence_penalty=1.5`, `seed=7`).
     4. **`nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16`** — bidirectional decision model (`pipeline("decision")`, ~17 GB BF16). Choice-only (no tool arguments); compared directly on `choice_correct` and per-choice probabilities.
 
     Each run executes in its own subprocess so GPU VRAM is freed between models. Results are written under `/tmp/hermit-evals/evals/results/`. Use the **Compare** button at the bottom to build a side-by-side table across all completed runs, and optionally push them to a private Hugging Face dataset via `HF_TOKEN` and `HERMIT_EVALS_HF_REPO` (never hardcode tokens in this public notebook).
