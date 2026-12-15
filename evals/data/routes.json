@@ -1,0 +1,1440 @@
+{
+  "es-remind-1": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "es-remind-2": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "es-remind-3": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "es-remind-4": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "en-remind-1": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "en-remind-2": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "en-remind-3": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "en-remind-4": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "es-remember-1": {
+    "skills": [
+      "remember"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "es-remember-2": {
+    "skills": [
+      "remember"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "es-remember-3": {
+    "skills": [
+      "remember"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "en-remember-1": {
+    "skills": [
+      "remember"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "en-remember-2": {
+    "skills": [
+      "remember"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "en-remember-3": {
+    "skills": [
+      "remember"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "es-recall-1": {
+    "skills": [
+      "recall"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "es-recall-2": {
+    "skills": [
+      "recall"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "en-recall-1": {
+    "skills": [
+      "recall"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "en-recall-2": {
+    "skills": [
+      "recall"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "es-forget-1": {
+    "skills": [
+      "forget"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "en-forget-1": {
+    "skills": [
+      "forget"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "es-cal-read-1": {
+    "skills": [
+      "calendar_read"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "es-cal-read-2": {
+    "skills": [
+      "calendar_read"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "en-cal-read-1": {
+    "skills": [
+      "calendar_read"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "en-cal-read-2": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "es-cal-add-1": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "en-cal-add-1": {
+    "skills": [
+      "calendar_add"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "es-read-1": {
+    "skills": [
+      "read_messages"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "es-read-2": {
+    "skills": [
+      "read_messages"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "en-read-1": {
+    "skills": [
+      "read_messages"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "en-read-2": {
+    "skills": [
+      "read_messages"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "es-reply-1": {
+    "skills": [
+      "read_messages",
+      "reply_message"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "en-reply-1": {
+    "skills": [
+      "read_messages",
+      "reply_message"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "es-chat-1": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "es-chat-2": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "en-chat-1": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "en-chat-2": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "es-ask-1": {
+    "skills": [
+      "remind"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "en-ask-1": {
+    "skills": [
+      "read_messages"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "es-none-1": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": true
+  },
+  "en-none-1": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": true
+  },
+  "h2-es-time-1": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-time-2": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-time-3": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-time-4": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-time-5": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-time-6": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-time-7": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-time-8": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-time-9": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-time-10": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-time-1": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-time-2": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-time-3": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-time-4": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-time-5": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-time-6": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-time-7": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-time-8": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-time-9": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-time-10": {
+    "skills": [
+      "remind"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-memory-1": {
+    "skills": [
+      "remember"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-memory-2": {
+    "skills": [
+      "remember"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-memory-3": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-memory-4": {
+    "skills": [
+      "remember"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-memory-5": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-memory-6": {
+    "skills": [
+      "recall"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-memory-7": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-memory-8": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-memory-9": {
+    "skills": [
+      "forget"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-memory-10": {
+    "skills": [
+      "forget"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-memory-1": {
+    "skills": [
+      "remember"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-memory-2": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-memory-3": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-memory-4": {
+    "skills": [
+      "remember"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-memory-5": {
+    "skills": [
+      "remember"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-memory-6": {
+    "skills": [
+      "recall"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-memory-7": {
+    "skills": [
+      "recall"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-memory-8": {
+    "skills": [
+      "recall"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-memory-9": {
+    "skills": [
+      "forget"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-memory-10": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-calendar-1": {
+    "skills": [
+      "calendar_add"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-calendar-2": {
+    "skills": [
+      "calendar_add"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-calendar-3": {
+    "skills": [
+      "calendar_add"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-calendar-4": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-calendar-5": {
+    "skills": [
+      "calendar_read"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-calendar-6": {
+    "skills": [
+      "calendar_read"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-calendar-7": {
+    "skills": [
+      "calendar_read"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-calendar-8": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-calendar-1": {
+    "skills": [
+      "calendar_add"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-calendar-2": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-calendar-3": {
+    "skills": [
+      "calendar_add"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-calendar-4": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-calendar-5": {
+    "skills": [
+      "calendar_read"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-calendar-6": {
+    "skills": [
+      "calendar_read"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-calendar-7": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-calendar-8": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-messaging-1": {
+    "skills": [
+      "read_messages",
+      "reply_message"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-messaging-2": {
+    "skills": [
+      "read_messages"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-messaging-3": {
+    "skills": [
+      "read_messages"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-messaging-4": {
+    "skills": [
+      "read_messages",
+      "reply_message"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-messaging-5": {
+    "skills": [
+      "read_messages",
+      "reply_message"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-messaging-6": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-messaging-7": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-messaging-1": {
+    "skills": [
+      "read_messages",
+      "reply_message"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-messaging-2": {
+    "skills": [
+      "read_messages"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-messaging-3": {
+    "skills": [
+      "recall"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-messaging-4": {
+    "skills": [
+      "read_messages",
+      "reply_message"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-messaging-5": {
+    "skills": [
+      "read_messages",
+      "reply_message"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-messaging-6": {
+    "skills": [
+      "read_messages"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-en-messaging-7": {
+    "skills": [
+      "read_messages"
+    ],
+    "force": true,
+    "out_of_scope": false
+  },
+  "h2-es-ask-1": {
+    "skills": [
+      "remind"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-ask-2": {
+    "skills": [
+      "remind"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-ask-3": {
+    "skills": [
+      "calendar_add"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-ask-4": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-ask-5": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-ask-1": {
+    "skills": [
+      "remind"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-ask-2": {
+    "skills": [
+      "remind"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-ask-3": {
+    "skills": [
+      "calendar_add"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-ask-4": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-ask-5": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-decline-1": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": true
+  },
+  "h2-es-decline-2": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": true
+  },
+  "h2-es-decline-3": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": true
+  },
+  "h2-es-decline-4": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-decline-5": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-decline-6": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-decline-1": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": true
+  },
+  "h2-en-decline-2": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": true
+  },
+  "h2-en-decline-3": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": true
+  },
+  "h2-en-decline-4": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-decline-5": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": true
+  },
+  "h2-en-decline-6": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-chat-1": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-chat-2": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-chat-3": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-es-chat-4": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-chat-1": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-chat-2": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-chat-3": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  },
+  "h2-en-chat-4": {
+    "skills": [
+      "remember",
+      "recall",
+      "forget",
+      "remind",
+      "reminders_list",
+      "reminder_cancel",
+      "calendar_read",
+      "calendar_add",
+      "read_messages",
+      "reply_message"
+    ],
+    "force": false,
+    "out_of_scope": false
+  }
+}

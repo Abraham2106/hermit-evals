@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 
 from hermit_evals.load import load_cases, load_menu, repo_root
@@ -137,3 +138,37 @@ def test_compare_combines_generative_and_choice_only_runs():
     assert "Choice accuracy (all models)" in md
     assert "Full action accuracy (choice + arguments)" in md
     assert "| `nemotron-3.5-decision-8b` | `decision` | — |" in md
+
+
+def test_routes_and_normalizer_cover_all_140_cases():
+    root = repo_root()
+    cases = load_cases(root, "core40") + load_cases(root, "blind100")
+    routes = json.loads((root / "evals" / "data" / "routes.json").read_text(encoding="utf-8"))
+    hints = json.loads((root / "evals" / "data" / "normalizer_hints.json").read_text(encoding="utf-8"))
+    assert len(routes) == 140
+    assert len(hints) == 140
+    for c in cases:
+        assert c["id"] in routes
+        assert c["id"] in hints
+
+    norm = load_module("evals/normalize.py", "hermit_norm")
+    first = cases[0]
+    fixed = norm.normalize_args("remind", {"text": "llamar a mamá", "at": "wrong"}, first["prompt"], hints[first["id"]])
+    assert "T21:00" in fixed["at"]
+
+    baseline = load_baseline()
+    assert (
+        baseline.main(
+            [
+                "--mode",
+                "hermit_skills",
+                "--router",
+                str(root / "evals" / "data" / "routes.json"),
+                "--normalize",
+                "--check",
+                "--limit",
+                "2",
+            ]
+        )
+        == 0
+    )

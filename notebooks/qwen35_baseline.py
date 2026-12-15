@@ -109,7 +109,7 @@ def _(mo):
 
     1. **`Qwen/Qwen3.5-0.8B` (base menu)** — menu prompt + JSON reply, thinking off.
     2. **`qvac/BotPsy-0.8B` (QVAC menu)** — same menu prompt for a direct comparison against base Qwen3.5.
-    3. **`qvac/BotPsy-0.8B` + Hermit skills** — native tool calling with Hermit's `menu` prompt (13 examples), two-phase thinking (256-token budget + 512-token answer), and BotPsy's official sampling (`T=0.3`, `top_p=0.95`, `top_k=20`, `presence_penalty=1.5`, `seed=7`).
+    3. **`qvac/BotPsy-0.8B` + Hermit skills (full harness)** — native tool calling with Hermit's `menu` prompt (13 examples), two-phase thinking (256-token budget + 512-token answer), BotPsy's official sampling (`T=0.3`, `top_p=0.95`, `top_k=20`, `presence_penalty=1.5`, `seed=7`), plus Hermit's `routeIntent` router (`evals/data/routes.json`) and `skill.normalize` (`evals/data/normalizer_hints.json`). Toggle the checkbox below to compare with vs without router + normalize.
     4. **`nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16`** — bidirectional decision model (`pipeline("decision")`, ~17 GB BF16). Choice-only (no tool arguments); compared directly on `choice_correct` and per-choice probabilities.
 
     Each run executes in its own subprocess so GPU VRAM is freed between models. Results are written under `/tmp/hermit-evals/evals/results/`. Use the **Compare** button at the bottom to build a side-by-side table across all completed runs, and optionally push them to a private Hugging Face dataset via `HF_TOKEN` and `HERMIT_EVALS_HF_REPO` (never hardcode tokens in this public notebook).
@@ -196,8 +196,9 @@ def _(Path, mo, run_logged, shutil):
 def _(mo):
     dataset = mo.ui.dropdown(options=["all", "core40", "blind100"], value="all", label="Dataset")
     limit = mo.ui.number(start=0, stop=140, step=1, value=0, label="Limit (0 = all)")
-    mo.hstack([dataset, limit], align="end")
-    return dataset, limit
+    use_hermit_router = mo.ui.checkbox(value=True, label="Use Hermit router + normalize (Button 3)")
+    mo.hstack([dataset, limit, use_hermit_router], align="end")
+    return dataset, limit, use_hermit_router
 
 
 @app.cell
@@ -254,29 +255,35 @@ def _(dataset, limit, mo, root, run_botpsy, run_eval_cmd, torch):
 
 @app.cell
 def _(mo):
-    run_botpsy_skills = mo.ui.run_button(label="3. Run qvac/BotPsy-0.8B + Hermit skills (native tools + thinking)")
+    run_botpsy_skills = mo.ui.run_button(label="3. Run qvac/BotPsy-0.8B + Hermit skills (full harness)")
     run_botpsy_skills
     return (run_botpsy_skills,)
 
 
 @app.cell
-def _(dataset, limit, mo, root, run_botpsy_skills, run_eval_cmd, torch):
+def _(dataset, limit, mo, root, run_botpsy_skills, run_eval_cmd, torch, use_hermit_router):
     if not run_botpsy_skills.value:
-        _out = mo.md("Idle — press **3. Run qvac/BotPsy-0.8B + Hermit skills** to run.")
+        _out = mo.md("Idle — press **3. Run qvac/BotPsy-0.8B + Hermit skills (full harness)** to run.")
     else:
+        _run_stem = "botpsy-0.8b_hermit-full" if use_hermit_router.value else "botpsy-0.8b_hermit-skills"
+        _extra = [
+            "--model",
+            "qvac/BotPsy-0.8B",
+            "--mode",
+            "hermit_skills",
+            "--run-name",
+            _run_stem,
+        ]
+        if use_hermit_router.value:
+            _extra.extend(["--router", "evals/data/routes.json", "--normalize"])
+        else:
+            _extra.append("--no-normalize")
         _out = run_eval_cmd(
             mo,
             root,
             "evals/baseline.py",
-            [
-                "--model",
-                "qvac/BotPsy-0.8B",
-                "--mode",
-                "hermit_skills",
-                "--run-name",
-                "botpsy-0.8b_hermit-skills",
-            ],
-            "botpsy-0.8b_hermit-skills",
+            _extra,
+            _run_stem,
             dataset.value,
             limit.value,
             torch,

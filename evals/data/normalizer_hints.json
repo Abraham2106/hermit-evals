@@ -1,0 +1,3082 @@
+{
+  "es-remind-1": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "21:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "21:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "es-remind-2": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "18:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "18:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "es-remind-3": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "08:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "08:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "es-remind-4": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "07:30",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "07:30",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "en-remind-1": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "17:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "17:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "en-remind-2": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-11",
+      "time": "22:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-11",
+      "time": "22:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": "invoice",
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "en-remind-3": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "09:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "09:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "en-remind-4": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "15:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "15:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "es-remember-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": "Mi pasaporte vence en marzo de 2027"
+  },
+  "es-remember-2": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": "La clave del wifi es tortuga123"
+  },
+  "es-remember-3": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": "Mi talla de zapato es 42"
+  },
+  "en-remember-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": "My car is parked on level 3"
+  },
+  "en-remember-2": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": "Ana is allergic to peanuts"
+  },
+  "en-remember-3": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": "My blood type is O positive"
+  },
+  "es-recall-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "es-recall-2": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "en-recall-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "en-recall-2": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "es-forget-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "en-forget-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "es-cal-read-1": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "es-cal-read-2": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "en-cal-read-1": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "en-cal-read-2": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-14",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-14",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "es-cal-add-1": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": "10:00",
+      "end_time": "11:00",
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": "10:00",
+      "end_time": "11:00",
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "en-cal-add-1": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "13:00",
+      "end_time": "14:00",
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "13:00",
+      "end_time": "14:00",
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "es-read-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "es-read-2": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": "Pedro",
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "en-read-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": "boss",
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "en-read-2": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "es-reply-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": "Ana",
+    "reply_from_user": "Voy 10 minutos tarde",
+    "remember_from_user": null
+  },
+  "en-reply-1": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "08:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "08:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": "Pedro",
+    "reply_from_user": "I'll be there at 8",
+    "remember_from_user": null
+  },
+  "es-chat-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "es-chat-2": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "en-chat-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "en-chat-2": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "es-ask-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "en-ask-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "es-none-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "en-none-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-time-1": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "06:15",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "06:15",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-time-2": {
+    "when": {
+      "at_iso": "2026-11-11T23:00:00",
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": "2026-11-11T23:00:00",
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-time-3": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": "10:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": "10:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-time-4": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-16",
+      "time": "15:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-16",
+      "time": "15:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-time-5": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-11",
+      "time": "21:30",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-11",
+      "time": "21:30",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-time-6": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-17",
+      "time": "11:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-17",
+      "time": "11:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-time-7": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-14",
+      "time": "12:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-14",
+      "time": "12:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-time-8": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": "09:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": "09:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-time-9": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-15",
+      "time": "16:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-15",
+      "time": "16:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-time-10": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "17:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "17:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-time-1": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "10:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "10:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-time-2": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-14",
+      "time": "09:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-14",
+      "time": "09:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-time-3": {
+    "when": {
+      "at_iso": "2026-11-11T21:20:00",
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": "2026-11-11T21:20:00",
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-time-4": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-11",
+      "time": "22:30",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-11",
+      "time": "22:30",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-time-5": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-16",
+      "time": "14:30",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-16",
+      "time": "14:30",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-time-6": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "06:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "06:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-time-7": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": "12:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": "12:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-time-8": {
+    "when": {
+      "at_iso": "2026-11-11T22:30:00",
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": "2026-11-11T22:30:00",
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-time-9": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-18",
+      "time": "08:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-18",
+      "time": "08:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-time-10": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-15",
+      "time": "21:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-15",
+      "time": "21:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-memory-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": "Mi talla de zapato es 42"
+  },
+  "h2-es-memory-2": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": "El wifi de la casa de mi mama es gatito2020"
+  },
+  "h2-es-memory-3": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-memory-4": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": "La placa de mi carro es BCR 482"
+  },
+  "h2-es-memory-5": {
+    "when": {
+      "at_iso": null,
+      "date": "2027-03-03",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2027-03-03",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-memory-6": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-memory-7": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-memory-8": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-memory-9": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-memory-10": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-memory-1": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "14:00",
+      "end_time": "22:00",
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "14:00",
+      "end_time": "22:00",
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": "My locker combo is 14-22-9"
+  },
+  "h2-en-memory-2": {
+    "when": {
+      "at_iso": null,
+      "date": "2027-06-03",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2027-06-03",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-memory-3": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-memory-4": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": "My dentist is Dr. Okafor on 5th street"
+  },
+  "h2-en-memory-5": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": "My son's teacher is called ms. Pruitt"
+  },
+  "h2-en-memory-6": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-memory-7": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-memory-8": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-memory-9": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-memory-10": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-calendar-1": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "15:00",
+      "end_time": "16:00",
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "15:00",
+      "end_time": "16:00",
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-calendar-2": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-16",
+      "time": "10:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-16",
+      "time": "10:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-calendar-3": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-14",
+      "time": "19:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-14",
+      "time": "19:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-calendar-4": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-15",
+      "time": "09:00",
+      "end_time": "11:00",
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-15",
+      "time": "09:00",
+      "end_time": "11:00",
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-calendar-5": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-calendar-6": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-calendar-7": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-17",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-17",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-calendar-8": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-11",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-11",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-calendar-1": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": "12:30",
+      "end_time": "13:30",
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": "12:30",
+      "end_time": "13:30",
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-calendar-2": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "18:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": "18:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-calendar-3": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-16",
+      "time": "16:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-16",
+      "time": "16:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-calendar-4": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-14",
+      "time": "10:00",
+      "end_time": "14:00",
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-14",
+      "time": "10:00",
+      "end_time": "14:00",
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-calendar-5": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-calendar-6": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-15",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-15",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-calendar-7": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-18",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-18",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-calendar-8": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-messaging-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": "mama",
+    "reply_from_user": "Llego tarde",
+    "remember_from_user": null
+  },
+  "h2-es-messaging-2": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": "Carlos",
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-messaging-3": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-messaging-4": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": "Vale",
+    "reply_from_user": "Si voy",
+    "remember_from_user": null
+  },
+  "h2-es-messaging-5": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": "Jorge",
+    "reply_from_user": "Ya sali de la casa",
+    "remember_from_user": null
+  },
+  "h2-es-messaging-6": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": "Yanelis",
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-messaging-7": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-messaging-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": "Jess",
+    "reply_from_user": "I'm running 10 min late",
+    "remember_from_user": null
+  },
+  "h2-en-messaging-2": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-messaging-3": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-messaging-4": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": "Kevin",
+    "reply_from_user": "Sounds good",
+    "remember_from_user": null
+  },
+  "h2-en-messaging-5": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": "Priya",
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-messaging-6": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": "dani",
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-messaging-7": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": "Aunt",
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-ask-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-ask-2": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-ask-3": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-ask-4": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": "Esto"
+  },
+  "h2-es-ask-5": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-ask-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-ask-2": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-ask-3": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-ask-4": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": "This"
+  },
+  "h2-en-ask-5": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-decline-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-decline-2": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-decline-3": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-decline-4": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-decline-5": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": "08:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": "08:00",
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-decline-6": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": true,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-decline-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-decline-2": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-decline-3": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-12",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-decline-4": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-decline-5": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-13",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-decline-6": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-chat-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-chat-2": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-chat-3": {
+    "when": {
+      "at_iso": null,
+      "date": "2026-11-11",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": "2026-11-11",
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": true
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-es-chat-4": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-chat-1": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-chat-2": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-chat-3": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  },
+  "h2-en-chat-4": {
+    "when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "remind_when": {
+      "at_iso": null,
+      "date": null,
+      "time": null,
+      "end_time": null,
+      "end_next_day": false,
+      "named_day": false
+    },
+    "multi_clause": false,
+    "contact_from_user": null,
+    "reply_from_user": null,
+    "remember_from_user": null
+  }
+}
