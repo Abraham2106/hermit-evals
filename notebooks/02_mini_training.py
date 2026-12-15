@@ -92,11 +92,17 @@ def _(Path, os):
     RUN_GGUF_EXPORT = False
     LLAMA_CPP_DIR = Path(os.environ.get("LLAMA_CPP_DIR", "/tmp/llama.cpp"))
     HF_TOKEN = os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
+    HF_BUCKET_URI = os.environ.get("HF_BUCKET_URI", "").rstrip("/")
+    HF_S3_ENDPOINT = os.environ.get("HF_S3_ENDPOINT", "")
+    HF_S3_BUCKET = os.environ.get("HF_S3_BUCKET", "")
     return (
         BASE_MODEL,
         BASE_REVISION,
         BATCH_SIZE,
         GRAD_ACCUM,
+        HF_BUCKET_URI,
+        HF_S3_BUCKET,
+        HF_S3_ENDPOINT,
         HF_TOKEN,
         LEARNING_RATE,
         LLAMA_CPP_DIR,
@@ -114,7 +120,34 @@ def _(Path, os):
 
 
 @app.cell
-def _(NB1_JSONL, json, mo):
+def _(HF_BUCKET_URI, HF_S3_BUCKET, HF_S3_ENDPOINT, HF_TOKEN, NB1_JSONL, json, mo, os, shutil, subprocess):
+    # Optional pull of outputs/nb1 from HF Bucket when running in a fresh Molab session
+    if not NB1_JSONL.is_file():
+        NB1_JSONL.parent.mkdir(parents=True, exist_ok=True)
+        if HF_BUCKET_URI and shutil.which("hf"):
+            _env = os.environ.copy()
+            if HF_TOKEN:
+                _env["HF_TOKEN"] = HF_TOKEN
+            subprocess.run(["hf", "sync", f"{HF_BUCKET_URI}/nb1", str(NB1_JSONL.parent)], env=_env, capture_output=True, text=True)
+        elif HF_S3_ENDPOINT and HF_S3_BUCKET:
+            try:
+                import boto3 as _boto3_pull
+                from botocore.config import Config as _BotoConfigPull
+
+                _s3p = _boto3_pull.client(
+                    "s3",
+                    endpoint_url=HF_S3_ENDPOINT,
+                    config=_BotoConfigPull(
+                        region_name="us-east-1",
+                        s3={"addressing_style": "path"},
+                        request_checksum_calculation="when_required",
+                        response_checksum_validation="when_required",
+                    ),
+                )
+                _s3p.download_file(HF_S3_BUCKET, "nb1/smoke_labeled.jsonl", str(NB1_JSONL))
+            except Exception:
+                pass
+
     # Compact, byte-stable stripped tool signatures (no verbose trigger phrases or 13 few-shots)
     STRIPPED_TOOLS = [
         {"type": "function", "function": {"name": "remember", "description": "Save a personal fact.", "parameters": {"type": "object", "properties": {"fact": {"type": "string"}}, "required": ["fact"]}}},
@@ -494,6 +527,56 @@ def _(
                         f"GGUF `Q4_K_M` export succeeded: `{q4_gguf}`.\n\nSample generation:\n```\n{(c3.stdout or c3.stderr)[-600:]}\n```"
                     )
     _gguf_out
+    return
+
+
+@app.cell
+def _(
+    HF_BUCKET_URI,
+    HF_S3_BUCKET,
+    HF_S3_ENDPOINT,
+    HF_TOKEN,
+    OUTPUT_DIR,
+    mo,
+    os,
+    shutil,
+    subprocess,
+):
+    _sync_msg = "Bucket sync skipped (set `HF_BUCKET_URI` + `HF_TOKEN`, or `HF_S3_ENDPOINT` + `HF_S3_BUCKET` + AWS keys in env/Molab Secrets)."
+    if HF_BUCKET_URI and shutil.which("hf"):
+        _env = os.environ.copy()
+        if HF_TOKEN:
+            _env["HF_TOKEN"] = HF_TOKEN
+        _res = subprocess.run(["hf", "sync", str(OUTPUT_DIR), f"{HF_BUCKET_URI}/nb2"], env=_env, capture_output=True, text=True)
+        _sync_msg = (
+            f"Synced `{OUTPUT_DIR}` -> `{HF_BUCKET_URI}/nb2` via `hf sync`."
+            if _res.returncode == 0
+            else f"`hf sync` failed (exit {_res.returncode}): `{(_res.stderr or _res.stdout)[-400:]}`"
+        )
+    elif HF_S3_ENDPOINT and HF_S3_BUCKET:
+        try:
+            import boto3 as _boto3_up
+            from botocore.config import Config as _BotoConfigUp
+
+            _s3u = _boto3_up.client(
+                "s3",
+                endpoint_url=HF_S3_ENDPOINT,
+                config=_BotoConfigUp(
+                    region_name="us-east-1",
+                    s3={"addressing_style": "path"},
+                    request_checksum_calculation="when_required",
+                    response_checksum_validation="when_required",
+                ),
+            )
+            _uploaded = 0
+            for _fp in OUTPUT_DIR.rglob("*"):
+                if _fp.is_file():
+                    _s3u.upload_file(str(_fp), HF_S3_BUCKET, f"nb2/{_fp.relative_to(OUTPUT_DIR).as_posix()}")
+                    _uploaded += 1
+            _sync_msg = f"Uploaded {_uploaded} files to S3 bucket `{HF_S3_BUCKET}/nb2/`."
+        except Exception as _exc:
+            _sync_msg = f"S3 bucket upload failed: `{_exc}`"
+    mo.md(f"### Bucket Sync\n{_sync_msg}")
     return
 
 

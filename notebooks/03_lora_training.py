@@ -122,6 +122,9 @@ def _(Path, os):
 
     # Secrets & output paths (read tokens from env / Molab Secrets only)
     HF_TOKEN = os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
+    HF_BUCKET_URI = os.environ.get("HF_BUCKET_URI", "").rstrip("/")
+    HF_S3_ENDPOINT = os.environ.get("HF_S3_ENDPOINT", "")
+    HF_S3_BUCKET = os.environ.get("HF_S3_BUCKET", "")
     OUTPUT_DIR = Path("outputs/nb3")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     return (
@@ -132,8 +135,11 @@ def _(Path, os):
         EVAL_LIMIT,
         EVAL_SET,
         GRAD_ACCUM,
+        HF_BUCKET_URI,
         HF_DATASET_REPO,
         HF_MODEL_REPO,
+        HF_S3_BUCKET,
+        HF_S3_ENDPOINT,
         HF_TOKEN,
         LEARNING_RATE,
         LLAMA_CPP_DIR,
@@ -212,14 +218,49 @@ def _(json):
 @app.cell
 def _(
     DATASET_SOURCE,
+    HF_BUCKET_URI,
     HF_DATASET_REPO,
+    HF_S3_BUCKET,
+    HF_S3_ENDPOINT,
     HF_TOKEN,
     LOCAL_TRAIN_PATH,
     LOCAL_VAL_PATH,
     json,
     mo,
+    os,
+    shutil,
+    subprocess,
 ):
     from datasets import load_dataset
+
+    # Optional pull of outputs/dataset from HF Bucket when local splits are missing
+    if DATASET_SOURCE == "local" and (not LOCAL_TRAIN_PATH.is_file() or not LOCAL_VAL_PATH.is_file()):
+        LOCAL_TRAIN_PATH.parent.mkdir(parents=True, exist_ok=True)
+        if HF_BUCKET_URI and shutil.which("hf"):
+            _env = os.environ.copy()
+            if HF_TOKEN:
+                _env["HF_TOKEN"] = HF_TOKEN
+            subprocess.run(["hf", "sync", f"{HF_BUCKET_URI}/dataset", str(LOCAL_TRAIN_PATH.parent)], env=_env, capture_output=True, text=True)
+        elif HF_S3_ENDPOINT and HF_S3_BUCKET:
+            try:
+                import boto3 as _boto3_ds
+                from botocore.config import Config as _BotoConfigDs
+
+                _s3d = _boto3_ds.client(
+                    "s3",
+                    endpoint_url=HF_S3_ENDPOINT,
+                    config=_BotoConfigDs(
+                        region_name="us-east-1",
+                        s3={"addressing_style": "path"},
+                        request_checksum_calculation="when_required",
+                        response_checksum_validation="when_required",
+                    ),
+                )
+                for _p in (LOCAL_TRAIN_PATH, LOCAL_VAL_PATH):
+                    if not _p.is_file():
+                        _s3d.download_file(HF_S3_BUCKET, f"dataset/{_p.name}", str(_p))
+            except Exception:
+                pass
 
     def _load_local_split(path) -> list[dict]:
         if not path.is_file():
@@ -758,6 +799,56 @@ def _(
     (OUTPUT_DIR / "evals" / "eval_summary.json").write_text(json.dumps(eval_summary, indent=2) + "\n", encoding="utf-8")
     mo.vstack([mo.md("### Stage B Evaluation Results" + _gate_note), mo.ui.table(eval_summary)])
     return (eval_summary,)
+
+
+@app.cell
+def _(
+    HF_BUCKET_URI,
+    HF_S3_BUCKET,
+    HF_S3_ENDPOINT,
+    HF_TOKEN,
+    OUTPUT_DIR,
+    mo,
+    os,
+    shutil,
+    subprocess,
+):
+    _sync_msg = "Bucket sync skipped (set `HF_BUCKET_URI` + `HF_TOKEN`, or `HF_S3_ENDPOINT` + `HF_S3_BUCKET` + AWS keys in env/Molab Secrets)."
+    if HF_BUCKET_URI and shutil.which("hf"):
+        _env = os.environ.copy()
+        if HF_TOKEN:
+            _env["HF_TOKEN"] = HF_TOKEN
+        _res = subprocess.run(["hf", "sync", str(OUTPUT_DIR), f"{HF_BUCKET_URI}/nb3"], env=_env, capture_output=True, text=True)
+        _sync_msg = (
+            f"Synced `{OUTPUT_DIR}` -> `{HF_BUCKET_URI}/nb3` via `hf sync`."
+            if _res.returncode == 0
+            else f"`hf sync` failed (exit {_res.returncode}): `{(_res.stderr or _res.stdout)[-400:]}`"
+        )
+    elif HF_S3_ENDPOINT and HF_S3_BUCKET:
+        try:
+            import boto3 as _boto3_up3
+            from botocore.config import Config as _BotoConfigUp3
+
+            _s3u3 = _boto3_up3.client(
+                "s3",
+                endpoint_url=HF_S3_ENDPOINT,
+                config=_BotoConfigUp3(
+                    region_name="us-east-1",
+                    s3={"addressing_style": "path"},
+                    request_checksum_calculation="when_required",
+                    response_checksum_validation="when_required",
+                ),
+            )
+            _uploaded = 0
+            for _fp in OUTPUT_DIR.rglob("*"):
+                if _fp.is_file() and "checkpoints" not in _fp.parts:
+                    _s3u3.upload_file(str(_fp), HF_S3_BUCKET, f"nb3/{_fp.relative_to(OUTPUT_DIR).as_posix()}")
+                    _uploaded += 1
+            _sync_msg = f"Uploaded {_uploaded} files to S3 bucket `{HF_S3_BUCKET}/nb3/`."
+        except Exception as _exc:
+            _sync_msg = f"S3 bucket upload failed: `{_exc}`"
+    mo.md(f"### Bucket Sync\n{_sync_msg}")
+    return
 
 
 if __name__ == "__main__":

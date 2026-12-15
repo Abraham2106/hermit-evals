@@ -109,6 +109,9 @@ def _(Path, os):
 
     # Secrets & output paths (never hardcode tokens; Molab notebooks are public)
     HF_TOKEN = os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
+    HF_BUCKET_URI = os.environ.get("HF_BUCKET_URI", "").rstrip("/")  # e.g. hf://buckets/<ns>/<bucket>
+    HF_S3_ENDPOINT = os.environ.get("HF_S3_ENDPOINT", "")  # e.g. https://<ns>.s3.hf.co
+    HF_S3_BUCKET = os.environ.get("HF_S3_BUCKET", "")
     OUTPUT_DIR = Path("outputs/nb1")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     return (
@@ -124,6 +127,9 @@ def _(Path, os):
         DECISION_NVFP4_REPO,
         DECISION_REVISION,
         DECISION_USE_BF16,
+        HF_BUCKET_URI,
+        HF_S3_BUCKET,
+        HF_S3_ENDPOINT,
         HF_TOKEN,
         MAX_MODEL_LEN,
         OUTPUT_DIR,
@@ -891,6 +897,57 @@ def _(
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     mo.md(f"Saved `{jsonl_path}` ({len(smoke_rows)} rows) and `{manifest_path}`.")
     return jsonl_path, manifest, manifest_path
+
+
+@app.cell
+def _(
+    HF_BUCKET_URI,
+    HF_S3_BUCKET,
+    HF_S3_ENDPOINT,
+    HF_TOKEN,
+    OUTPUT_DIR,
+    mo,
+    os,
+    shutil,
+    subprocess,
+):
+    # Optional sync of outputs/nb1 -> HF Storage Bucket (via `hf sync` or S3-compatible boto3)
+    _sync_msg = "Bucket sync skipped (set `HF_BUCKET_URI` + `HF_TOKEN`, or `HF_S3_ENDPOINT` + `HF_S3_BUCKET` + AWS keys in env/Molab Secrets)."
+    if HF_BUCKET_URI and shutil.which("hf"):
+        _env = os.environ.copy()
+        if HF_TOKEN:
+            _env["HF_TOKEN"] = HF_TOKEN
+        _res = subprocess.run(["hf", "sync", str(OUTPUT_DIR), f"{HF_BUCKET_URI}/nb1"], env=_env, capture_output=True, text=True)
+        _sync_msg = (
+            f"Synced `{OUTPUT_DIR}` -> `{HF_BUCKET_URI}/nb1` via `hf sync`."
+            if _res.returncode == 0
+            else f"`hf sync` failed (exit {_res.returncode}): `{(_res.stderr or _res.stdout)[-400:]}`"
+        )
+    elif HF_S3_ENDPOINT and HF_S3_BUCKET:
+        try:
+            import boto3 as _boto3
+            from botocore.config import Config as _BotoConfig
+
+            _s3 = _boto3.client(
+                "s3",
+                endpoint_url=HF_S3_ENDPOINT,
+                config=_BotoConfig(
+                    region_name="us-east-1",
+                    s3={"addressing_style": "path"},
+                    request_checksum_calculation="when_required",
+                    response_checksum_validation="when_required",
+                ),
+            )
+            _uploaded = 0
+            for _fp in OUTPUT_DIR.rglob("*"):
+                if _fp.is_file():
+                    _s3.upload_file(str(_fp), HF_S3_BUCKET, f"nb1/{_fp.relative_to(OUTPUT_DIR).as_posix()}")
+                    _uploaded += 1
+            _sync_msg = f"Uploaded {_uploaded} files to S3 bucket `{HF_S3_BUCKET}/nb1/`."
+        except Exception as _exc:
+            _sync_msg = f"S3 bucket upload failed (`boto3` installed? AWS keys set?): `{_exc}`"
+    mo.md(f"### Bucket Sync\n{_sync_msg}")
+    return
 
 
 if __name__ == "__main__":
