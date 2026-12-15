@@ -4,3 +4,8 @@
 node_modules/
 __pycache__/
 .DS_Store
+.venv/
+runs/
+dist/
+*.egg-info
+.pytest_cache/

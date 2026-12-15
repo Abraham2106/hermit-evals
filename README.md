@@ -1,6 +1,40 @@
 # hermit-evals
 
-A reusable test bank of Hermit's first-action decisions. It records the core 40 and the original blind 100, the skill menu the model sees, and the exact way each case is scored. No model is compared, downloaded, or run.
+A reusable test bank of Hermit's first-action decisions, plus a local runner that scores an OpenAI-compatible model you already have. It records the core 40 and the original blind 100, the skill menu the model sees, and the exact way each case is scored. This repository does not download a model and does not commit model outputs.
+
+## Quickstart
+
+Git does not run setup on clone. One command after the clone creates the environment, validates the bank, and dry-runs the scorer. Python 3.11+ or [uv](https://docs.astral.sh/uv/).
+
+PowerShell:
+
+```powershell
+git clone https://github.com/Abraham2106/hermit-evals.git
+cd hermit-evals
+.\setup.ps1
+```
+
+bash:
+
+```bash
+git clone https://github.com/Abraham2106/hermit-evals.git
+cd hermit-evals
+./setup.sh
+```
+
+A dev container runs `bash setup.sh` on create (`.devcontainer/devcontainer.json`).
+
+Then point the runner at a server you started yourself:
+
+```powershell
+.\.venv\Scripts\python -m hermit_evals run --set all --model MODEL --base-url http://127.0.0.1:8080/v1 --repeats 1 --seed 0
+```
+
+```bash
+.venv/bin/python -m hermit_evals run --set all --model MODEL --base-url http://127.0.0.1:8080/v1 --repeats 1 --seed 0
+```
+
+If the server wants a key, set `HERMIT_EVALS_API_KEY` in the environment. Do not put the key in the command. llama.cpp is usually `http://127.0.0.1:8080/v1` (start it with `--jinja`), Ollama `http://127.0.0.1:11434/v1`, LM Studio `http://127.0.0.1:1234/v1`. The step-by-step, the success checks, and the cited eval guides are in `skills/hermit-evals/SKILL.md` (the same file as `.cursor/skills/hermit-evals/SKILL.md`).
 
 ## Source
 
@@ -59,6 +93,12 @@ From `docs/evals.md` at this commit:
 - The normalizer can change `at`, `start`, `end`, `from`, `to`, `fact`, `contact`, or `text` before the substring check. A model time that the user's words correct can still pass.
 - Source comments sometimes call a borderline wording arguable. The scorer does not award those. `sourceNotes` quotes the comment; `scoring` states what actually passes.
 
+## Runner deviations
+
+`hermit-evals run` sends the menu as OpenAI tools and scores the first tool call, or classifies plain text as `ask_user` or `respond`. It does not apply `skill.normalize` (`packages/skills/src/normalize.ts`, which calls `extractWhen`). Arguments are scored as the model returned them. Upstream's default path passes the fixed clock into `runEval` and normalizes before `scoreCase`, unless `--raw` is set. The published numbers in `docs/evals.md` used the normalizer. A dry run (`--dry-run`) feeds each case its expected choice and argument values and does not contact a server.
+
+The report's 95% interval is mean ± 1.96 × SEM, with repeats of one case averaged first. That is the interval described in Anthropic's "A statistical approach to model evaluations", plus an inferred clustering of repeats. It is not the ±15-point harness caveat, which the report quotes separately. Raw JSONL and `report.md` go under `runs/`, which is gitignored.
+
 ## Validate
 
 `scripts/validate` uses only the Python standard library. It checks that the core file has 40 cases, the blind file has 100, ids are unique, and every case matches `schema/case.schema.json`.
@@ -66,6 +106,8 @@ From `docs/evals.md` at this commit:
 ```sh
 scripts/validate
 ```
+
+`./setup.sh` and `.\setup.ps1` run this, the tests, and a dry run.
 
 ## License
 
