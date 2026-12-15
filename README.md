@@ -72,7 +72,7 @@ Writes `evals/results/<model>.jsonl` and `<model>.summary.md` / `.summary.json` 
 
 ### Molab
 
-Open `notebooks/qwen35_baseline.py` in Molab. The notebook installs the dependencies, clones this repo, and runs the baseline in bf16 on the GPU when you press the button. Molab does not keep session files; only sidebar uploads persist, and the notebook is public. To keep the jsonl, set `HF_TOKEN` (or `HUGGING_FACE_HUB_TOKEN`) and `HERMIT_EVALS_HF_REPO` in the environment, then press the upload button. The token is not in the notebook. The upload creates or updates a private Hugging Face dataset.
+Open `notebooks/qwen35_baseline.py` in Molab. The file header is a PEP 723 dependency list (`torch>=2.8`, `transformers==5.27.1`, and the rest). Molab installs that list with uv. `%pip` and `python -m pip` do not work there, so the notebook only fills in packages that are still missing, using `uv pip`, then clones this repo and runs the baseline in bf16 when you press the button. Molab does not keep session files; only sidebar uploads persist, and the notebook is public. To keep the jsonl, set `HF_TOKEN` (or `HUGGING_FACE_HUB_TOKEN`) and `HERMIT_EVALS_HF_REPO` in the environment, then press the upload button. The token is not in the notebook. The upload creates or updates a private Hugging Face dataset.
 
 ## Source
 
