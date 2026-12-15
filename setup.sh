@@ -11,7 +11,7 @@ else
   .venv/bin/python -m pip install -e ".[dev]"
 fi
 
-.venv/bin/python scripts/validate
+.venv/bin/python evals/scripts/validate
 .venv/bin/python -m pytest
 .venv/bin/python -m hermit_evals run --dry-run --set all --runs-dir runs/setup-smoke
 echo "setup ok"

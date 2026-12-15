@@ -9,3 +9,5 @@ runs/
 dist/
 *.egg-info
 .pytest_cache/
+evals/results/*
+!evals/results/.gitkeep
