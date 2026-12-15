@@ -1,13 +1,13 @@
 hermit-evals
-Copyright 2026 Dojo Coding (https://dojocoding.io)
+Evaluation cases, skill menu, and scoring rules redistributed from
+DojoCodingLabs/hermit (https://github.com/DojoCodingLabs/hermit)
+commit 3b88b52bbc66597297e994135f064ce606a80bc7.
 
-This repository redistributes Hermit's core and original blind held-out eval
-cases and the scoring rules that go with them. Those materials are from
-DojoCodingLabs/hermit (https://github.com/DojoCodingLabs/hermit), Apache-2.0.
-The primary checkout used here is the fork Abraham2106/hermit at
-6b37497aff6727a6d0788e44f152335ded2096f7. Upstream at the time of extraction
-was 3b88b52bbc66597297e994135f064ce606a80bc7. The two case files and score.ts
-matched upstream byte for byte.
+Those materials are Copyright 2026 Dojo Coding (https://dojocoding.io)
+and licensed under the Apache License, Version 2.0. See LICENSE.
+This repository does not include Hermit's character art, fonts, or icons.
+
+Upstream NOTICE follows.
 
 Hermit
 Copyright 2026 Dojo Coding (https://dojocoding.io)

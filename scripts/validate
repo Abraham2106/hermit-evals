@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Validate hermit-evals case files against schema/case.schema.json.
+
+Uses only the Python standard library. Annotation keywords ($schema, $id,
+title, description) are ignored. Any other unknown keyword is an error.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ANNOTATIONS = {"$schema", "$id", "title", "description"}
+CORE_FAMILIES = {"time": 8, "memory": 12, "calendar": 6, "messaging": 6, "ask": 2, "decline": 2, "chat": 4}
+BLIND_FAMILIES = {"time": 20, "memory": 20, "calendar": 16, "messaging": 14, "ask": 10, "decline": 12, "chat": 8}
+
+
+def fail(message: str) -> None:
+    print(f"FAIL {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def eq(left: object, right: object) -> bool:
+    return json.dumps(left, sort_keys=True) == json.dumps(right, sort_keys=True)
+
+
+def type_ok(instance: object, declared: object) -> bool:
+    names = declared if isinstance(declared, list) else [declared]
+    for name in names:
+        if name == "object" and isinstance(instance, dict):
+            return True
+        if name == "array" and isinstance(instance, list):
+            return True
+        if name == "string" and isinstance(instance, str):
+            return True
+        if name == "boolean" and isinstance(instance, bool):
+            return True
+        if name == "null" and instance is None:
+            return True
+        if name == "integer" and isinstance(instance, int) and not isinstance(instance, bool):
+            return True
+        if name == "number" and isinstance(instance, (int, float)) and not isinstance(instance, bool):
+            return True
+    return False
+
+
+def validate(instance: object, schema: dict, path: str) -> None:
+    unknown = set(schema) - ANNOTATIONS - {
+        "type", "enum", "const", "required", "properties", "additionalProperties", "items",
+        "minLength", "minItems", "maxItems",
+    }
+    if unknown:
+        fail(f"{path}: schema uses unchecked keywords {sorted(unknown)}")
+    if "const" in schema and not eq(instance, schema["const"]):
+        fail(f"{path}: const mismatch")
+    if "enum" in schema and instance not in schema["enum"]:
+        fail(f"{path}: {instance!r} not in enum")
+    if "type" in schema and not type_ok(instance, schema["type"]):
+        fail(f"{path}: expected type {schema['type']}, got {type(instance).__name__}")
+    if isinstance(instance, str) and "minLength" in schema and len(instance) < schema["minLength"]:
+        fail(f"{path}: shorter than {schema['minLength']}")
+    if isinstance(instance, list):
+        if "minItems" in schema and len(instance) < schema["minItems"]:
+            fail(f"{path}: fewer than {schema['minItems']} items")
+        if "maxItems" in schema and len(instance) > schema["maxItems"]:
+            fail(f"{path}: more than {schema['maxItems']} items")
+        if "items" in schema:
+            for i, item in enumerate(instance):
+                validate(item, schema["items"], f"{path}[{i}]")
+    if isinstance(instance, dict):
+        required = schema.get("required", [])
+        for key in required:
+            if key not in instance:
+                fail(f"{path}: missing {key}")
+        properties = schema.get("properties", {})
+        if schema.get("additionalProperties") is False:
+            extra = set(instance) - set(properties)
+            if extra:
+                fail(f"{path}: unexpected {sorted(extra)}")
+        for key, value in instance.items():
+            if key in properties:
+                validate(value, properties[key], f"{path}.{key}")
+
+
+def load_cases(path: Path) -> list:
+    data = json.loads(path.read_text())
+    if not isinstance(data, list):
+        fail(f"{path.name} is not an array")
+    return data
+
+
+def check_set(cases: list, name: str, count: int, families: dict[str, int], languages: dict[str, int]) -> None:
+    if len(cases) != count:
+        fail(f"{name}: expected {count} cases, got {len(cases)}")
+    ids = [case["id"] for case in cases]
+    if len(ids) != len(set(ids)):
+        fail(f"{name}: duplicate ids")
+    fam: dict[str, int] = {}
+    lang: dict[str, int] = {}
+    for case in cases:
+        if case["set"] != name:
+            fail(f"{case['id']}: set is {case['set']}, file is {name}")
+        if case["conversation"][0]["content"] != case["prompt"]:
+            fail(f"{case['id']}: prompt and conversation differ")
+        fam[case["family"]] = fam.get(case["family"], 0) + 1
+        lang[case["language"]] = lang.get(case["language"], 0) + 1
+        if case["expected"]["choice"] == "respond" and case["expected"]["alsoAccepts"] != ["ask_user"]:
+            fail(f"{case['id']}: respond must also accept ask_user")
+        if case["expected"]["choice"] != "respond" and case["expected"]["alsoAccepts"]:
+            fail(f"{case['id']}: only respond accepts another choice")
+        if case["expected"]["choice"] != case["sourceExpect"]["choice"]:
+            fail(f"{case['id']}: choice drifted from sourceExpect")
+    if fam != families:
+        fail(f"{name}: families {fam} != {families}")
+    if lang != languages:
+        fail(f"{name}: languages {lang} != {languages}")
+
+
+def main() -> None:
+    schema = json.loads((ROOT / "schema" / "case.schema.json").read_text())
+    core = load_cases(ROOT / "data" / "core40.json")
+    blind = load_cases(ROOT / "data" / "blind100.json")
+    for case in core + blind:
+        validate(case, schema, case.get("id", "?"))
+    check_set(core, "core40", 40, CORE_FAMILIES, {"es": 20, "en": 20})
+    check_set(blind, "blind100", 100, BLIND_FAMILIES, {"es": 50, "en": 50})
+    overlap = {case["id"] for case in core} & {case["id"] for case in blind}
+    if overlap:
+        fail(f"ids in both sets: {sorted(overlap)}")
+    menu = json.loads((ROOT / "data" / "skills_menu.json").read_text())
+    names = [skill["name"] for skill in menu["skills"]]
+    if len(names) != 10 or len(names) != len(set(names)):
+        fail(f"skills menu should have 10 unique skills, got {names}")
+    print(f"ok core40={len(core)} blind100={len(blind)} unique_ids={len(core) + len(blind)} skills={len(names)} schema=valid")
+
+
+if __name__ == "__main__":
+    main()

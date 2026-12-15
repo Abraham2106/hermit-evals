@@ -1,0 +1,381 @@
+{
+  "sourceRepo": "https://github.com/DojoCodingLabs/hermit",
+  "sourceCommit": "3b88b52bbc66597297e994135f064ce606a80bc7",
+  "menu": "packages/skills/src/catalog.ts firstWinSkills",
+  "modelToolShape": "On the shipped native_tools profile, each skill is a tool: name is the skill id, description is menuLine, parameters are leanSchema(args). leanSchema keeps type, description, enum, properties, required, and items. It drops maxLength, minLength, pattern, minimum, maximum, and additionalProperties; code still enforces those on the full codeArguments schema.",
+  "systemMenu": "The default system prompt style is menu (packages/model/src/prompt.ts systemPrompt). It lists a shortened label per skill, menuLine split on ' (' or '. ', plus respond and ask_user. respond and ask_user are choices, not tools.",
+  "alsoChoices": [
+    {
+      "name": "respond",
+      "menuLabel": "answer the user in words",
+      "scoring": "no tool call; ask_user also passes when this is the expected choice"
+    },
+    {
+      "name": "ask_user",
+      "menuLabel": "ask the user a short question",
+      "scoring": "strict; a plain reply does not pass"
+    }
+  ],
+  "skills": [
+    {
+      "name": "remember",
+      "description": "Save a personal fact the user tells you so you can recall it later (\"remember that...\", \"note that...\", \"keep in mind...\", \"recuerda que...\", \"anota que...\"). Not for alerts at a time.",
+      "menuLabel": "Save a personal fact the user tells you so you can recall it later",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "fact": {
+            "type": "string",
+            "description": "The fact to save, in the user's own language and words"
+          }
+        },
+        "required": [
+          "fact"
+        ]
+      },
+      "codeArguments": {
+        "type": "object",
+        "properties": {
+          "fact": {
+            "type": "string",
+            "description": "The fact to save, in the user's own language and words",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "fact"
+        ],
+        "additionalProperties": false
+      },
+      "normalize": "normalizeRemember",
+      "normalizeEffect": "May replace fact with the user's own wording, or strip a leading \"remember that\" / \"anota que\" instruction, before scoring."
+    },
+    {
+      "name": "recall",
+      "description": "Search the facts the user saved before. Use it for any question about the user's own life (their passwords, sizes, documents, where they parked, birthdays): never answer those from your own knowledge.",
+      "menuLabel": "Search the facts the user saved before",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Keywords to search for, in the user's language"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "codeArguments": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Keywords to search for, in the user's language",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "normalize": null,
+      "normalizeEffect": null
+    },
+    {
+      "name": "forget",
+      "description": "Delete a saved fact when the user asks to forget or delete it (\"forget...\", \"olvida...\", \"borra lo de...\").",
+      "menuLabel": "Delete a saved fact when the user asks to forget or delete it",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Keywords of the fact to delete"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "codeArguments": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Keywords of the fact to delete",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "normalize": null,
+      "normalizeEffect": null
+    },
+    {
+      "name": "remind",
+      "description": "Set an alert that fires at a specific time (\"remind me\", \"ping me\", \"don't let me forget\", \"recuérdame\", \"avísame\", \"no me dejes olvidar\").",
+      "menuLabel": "Set an alert that fires at a specific time",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "What to remind about, short, in the user's language"
+          },
+          "at": {
+            "type": "string",
+            "description": "When: local date and time as YYYY-MM-DDTHH:MM:SS (24-hour clock, no time zone)"
+          }
+        },
+        "required": [
+          "text",
+          "at"
+        ]
+      },
+      "codeArguments": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "What to remind about, short, in the user's language",
+            "maxLength": 200
+          },
+          "at": {
+            "type": "string",
+            "description": "When: local date and time as YYYY-MM-DDTHH:MM:SS (24-hour clock, no time zone)"
+          }
+        },
+        "required": [
+          "text",
+          "at"
+        ],
+        "additionalProperties": false
+      },
+      "normalize": "normalizeRemind",
+      "normalizeEffect": "May replace at with a local time read from the user's words (extractWhen) before scoring."
+    },
+    {
+      "name": "reminders_list",
+      "description": "List the user's upcoming reminders (\"what reminders do I have?\", \"¿qué recordatorios tengo?\", \"mis recordatorios\").",
+      "menuLabel": "List the user's upcoming reminders",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      },
+      "codeArguments": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "normalize": null,
+      "normalizeEffect": null
+    },
+    {
+      "name": "reminder_cancel",
+      "description": "Cancel one of the user's reminders (\"cancel my 9 o'clock reminder\", \"cancela el recordatorio de mamá\", \"ya no me recuerdes lo del banco\").",
+      "menuLabel": "Cancel one of the user's reminders",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "which": {
+            "type": "string",
+            "description": "Words that identify the reminder: its time or what it is about, in the user's words"
+          }
+        },
+        "required": [
+          "which"
+        ]
+      },
+      "codeArguments": {
+        "type": "object",
+        "properties": {
+          "which": {
+            "type": "string",
+            "description": "Words that identify the reminder: its time or what it is about, in the user's words",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "which"
+        ],
+        "additionalProperties": false
+      },
+      "normalize": "normalizeReminderCancel",
+      "normalizeEffect": "When the words name a time, may replace which with the user's whole message before scoring."
+    },
+    {
+      "name": "calendar_read",
+      "description": "List the events in the user's calendar between two local date-times (\"what do I have tomorrow\", \"¿qué tengo el viernes?\").",
+      "menuLabel": "List the events in the user's calendar between two local date-times",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Range start, local YYYY-MM-DDTHH:MM:SS"
+          },
+          "to": {
+            "type": "string",
+            "description": "Range end, local YYYY-MM-DDTHH:MM:SS"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "codeArguments": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Range start, local YYYY-MM-DDTHH:MM:SS"
+          },
+          "to": {
+            "type": "string",
+            "description": "Range end, local YYYY-MM-DDTHH:MM:SS"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "normalize": "normalizeCalendarRead",
+      "normalizeEffect": "When the words name a day, may replace from and to with that whole local day (00:00 through 23:59:59) before scoring."
+    },
+    {
+      "name": "calendar_add",
+      "description": "Create a calendar event with a title, start and end (\"put X in my calendar\", \"agenda...\", \"pon ... el viernes de 10 a 11\").",
+      "menuLabel": "Create a calendar event with a title, start and end",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Event title, in the user's language"
+          },
+          "start": {
+            "type": "string",
+            "description": "Local start YYYY-MM-DDTHH:MM:SS"
+          },
+          "end": {
+            "type": "string",
+            "description": "Local end YYYY-MM-DDTHH:MM:SS (one hour after start if not given)"
+          }
+        },
+        "required": [
+          "title",
+          "start",
+          "end"
+        ]
+      },
+      "codeArguments": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Event title, in the user's language",
+            "maxLength": 120
+          },
+          "start": {
+            "type": "string",
+            "description": "Local start YYYY-MM-DDTHH:MM:SS"
+          },
+          "end": {
+            "type": "string",
+            "description": "Local end YYYY-MM-DDTHH:MM:SS (one hour after start if not given)"
+          }
+        },
+        "required": [
+          "title",
+          "start",
+          "end"
+        ],
+        "additionalProperties": false
+      },
+      "normalize": "normalizeCalendarAdd",
+      "normalizeEffect": "May replace start and end with the date and times read from the user's words before scoring."
+    },
+    {
+      "name": "read_messages",
+      "description": "Read the user's recent WhatsApp messages, optionally only those from one contact (\"did Ana write?\", \"¿qué me dijo Pedro?\"). Also the first step before replying to someone.",
+      "menuLabel": "Read the user's recent WhatsApp messages, optionally only those from one contact",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "contact": {
+            "type": "string",
+            "description": "The contact's name only (a person, never a date), or empty for everyone"
+          }
+        }
+      },
+      "codeArguments": {
+        "type": "object",
+        "properties": {
+          "contact": {
+            "type": "string",
+            "description": "The contact's name only (a person, never a date), or empty for everyone",
+            "maxLength": 80
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "normalize": "normalizeReadMessages",
+      "normalizeEffect": "May fill an empty contact from the user's words, or drop a contact the user did not name, before scoring."
+    },
+    {
+      "name": "reply_message",
+      "description": "Send a WhatsApp reply in a conversation that read_messages already returned. Needs that conversationId; if you don't have it, call read_messages first.",
+      "menuLabel": "Send a WhatsApp reply in a conversation that read_messages already returned",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "description": "The conversationId exactly as read_messages returned it"
+          },
+          "text": {
+            "type": "string",
+            "description": "The exact message to send, in the language the user would use with that contact"
+          }
+        },
+        "required": [
+          "conversationId",
+          "text"
+        ]
+      },
+      "codeArguments": {
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "description": "The conversationId exactly as read_messages returned it",
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_:.-]+$"
+          },
+          "text": {
+            "type": "string",
+            "description": "The exact message to send, in the language the user would use with that contact",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "conversationId",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "normalize": "normalizeReply",
+      "normalizeEffect": "May replace text with the message cut out of the user's instruction before scoring."
+    }
+  ]
+}

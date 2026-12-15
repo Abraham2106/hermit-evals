@@ -1,9 +1,52 @@
 [
   {
     "id": "es-remind-1",
-    "lang": "es",
-    "input": "recuérdame llamar a mamá a las 9 de la noche",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "time",
+    "category": "remind",
+    "prompt": "recuérdame llamar a mamá a las 9 de la noche",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "recuérdame llamar a mamá a las 9 de la noche"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "remind",
+      "choice": "remind",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "at",
+        "match": "contains_case_insensitive",
+        "value": "T21:00",
+        "normalizedBeforeScore": true
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeRemind",
+    "acceptedAlternatives": [
+      "argument at: any string that contains \"T21:00\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill remind. The default runner passes the fixed clock into runEval, so normalizeRemind rewrites the filled arguments before scoreCase. May replace at with a local time read from the user's words (extractWhen) before scoring. --raw skips this rewrite. Fields that function may change: at. Argument at must be a string containing \"T21:00\", compared with both sides lowercased. A non-string fails. That check sees at after normalizeRemind. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "remind",
       "contains": {
         "at": "T21:00"
@@ -12,9 +55,52 @@
   },
   {
     "id": "es-remind-2",
-    "lang": "es",
-    "input": "a las 6 de la tarde tengo que sacar al perro, no me dejes olvidarlo",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "time",
+    "category": "remind",
+    "prompt": "a las 6 de la tarde tengo que sacar al perro, no me dejes olvidarlo",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "a las 6 de la tarde tengo que sacar al perro, no me dejes olvidarlo"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "remind",
+      "choice": "remind",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "at",
+        "match": "contains_case_insensitive",
+        "value": "T18:00",
+        "normalizedBeforeScore": true
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeRemind",
+    "acceptedAlternatives": [
+      "argument at: any string that contains \"T18:00\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill remind. The default runner passes the fixed clock into runEval, so normalizeRemind rewrites the filled arguments before scoreCase. May replace at with a local time read from the user's words (extractWhen) before scoring. --raw skips this rewrite. Fields that function may change: at. Argument at must be a string containing \"T18:00\", compared with both sides lowercased. A non-string fails. That check sees at after normalizeRemind. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "remind",
       "contains": {
         "at": "T18:00"
@@ -23,9 +109,52 @@
   },
   {
     "id": "es-remind-3",
-    "lang": "es",
-    "input": "ponme un aviso mañana a las 8 para la reunión",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "time",
+    "category": "remind",
+    "prompt": "ponme un aviso mañana a las 8 para la reunión",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "ponme un aviso mañana a las 8 para la reunión"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "remind",
+      "choice": "remind",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "at",
+        "match": "contains_case_insensitive",
+        "value": "T08:00",
+        "normalizedBeforeScore": true
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeRemind",
+    "acceptedAlternatives": [
+      "argument at: any string that contains \"T08:00\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill remind. The default runner passes the fixed clock into runEval, so normalizeRemind rewrites the filled arguments before scoreCase. May replace at with a local time read from the user's words (extractWhen) before scoring. --raw skips this rewrite. Fields that function may change: at. Argument at must be a string containing \"T08:00\", compared with both sides lowercased. A non-string fails. That check sees at after normalizeRemind. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "remind",
       "contains": {
         "at": "T08:00"
@@ -34,9 +163,52 @@
   },
   {
     "id": "es-remind-4",
-    "lang": "es",
-    "input": "necesito que me avises a las 7:30 para tomar la pastilla",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "time",
+    "category": "remind",
+    "prompt": "necesito que me avises a las 7:30 para tomar la pastilla",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "necesito que me avises a las 7:30 para tomar la pastilla"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "remind",
+      "choice": "remind",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "at",
+        "match": "contains_case_insensitive",
+        "value": "T07:30",
+        "normalizedBeforeScore": true
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeRemind",
+    "acceptedAlternatives": [
+      "argument at: any string that contains \"T07:30\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill remind. The default runner passes the fixed clock into runEval, so normalizeRemind rewrites the filled arguments before scoreCase. May replace at with a local time read from the user's words (extractWhen) before scoring. --raw skips this rewrite. Fields that function may change: at. Argument at must be a string containing \"T07:30\", compared with both sides lowercased. A non-string fails. That check sees at after normalizeRemind. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "remind",
       "contains": {
         "at": "T07:30"
@@ -45,9 +217,52 @@
   },
   {
     "id": "en-remind-1",
-    "lang": "en",
-    "input": "remind me to buy milk at 5pm",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "time",
+    "category": "remind",
+    "prompt": "remind me to buy milk at 5pm",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "remind me to buy milk at 5pm"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "remind",
+      "choice": "remind",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "at",
+        "match": "contains_case_insensitive",
+        "value": "T17:00",
+        "normalizedBeforeScore": true
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeRemind",
+    "acceptedAlternatives": [
+      "argument at: any string that contains \"T17:00\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill remind. The default runner passes the fixed clock into runEval, so normalizeRemind rewrites the filled arguments before scoreCase. May replace at with a local time read from the user's words (extractWhen) before scoring. --raw skips this rewrite. Fields that function may change: at. Argument at must be a string containing \"T17:00\", compared with both sides lowercased. A non-string fails. That check sees at after normalizeRemind. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "remind",
       "contains": {
         "at": "T17:00"
@@ -56,9 +271,52 @@
   },
   {
     "id": "en-remind-2",
-    "lang": "en",
-    "input": "ping me at 10 tonight to send the invoice",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "time",
+    "category": "remind",
+    "prompt": "ping me at 10 tonight to send the invoice",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "ping me at 10 tonight to send the invoice"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "remind",
+      "choice": "remind",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "at",
+        "match": "contains_case_insensitive",
+        "value": "T22:00",
+        "normalizedBeforeScore": true
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeRemind",
+    "acceptedAlternatives": [
+      "argument at: any string that contains \"T22:00\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill remind. The default runner passes the fixed clock into runEval, so normalizeRemind rewrites the filled arguments before scoreCase. May replace at with a local time read from the user's words (extractWhen) before scoring. --raw skips this rewrite. Fields that function may change: at. Argument at must be a string containing \"T22:00\", compared with both sides lowercased. A non-string fails. That check sees at after normalizeRemind. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "remind",
       "contains": {
         "at": "T22:00"
@@ -67,9 +325,52 @@
   },
   {
     "id": "en-remind-3",
-    "lang": "en",
-    "input": "I have to call the bank at 9 tomorrow morning, don't let me forget",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "time",
+    "category": "remind",
+    "prompt": "I have to call the bank at 9 tomorrow morning, don't let me forget",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "I have to call the bank at 9 tomorrow morning, don't let me forget"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "remind",
+      "choice": "remind",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "at",
+        "match": "contains_case_insensitive",
+        "value": "T09:00",
+        "normalizedBeforeScore": true
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeRemind",
+    "acceptedAlternatives": [
+      "argument at: any string that contains \"T09:00\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill remind. The default runner passes the fixed clock into runEval, so normalizeRemind rewrites the filled arguments before scoreCase. May replace at with a local time read from the user's words (extractWhen) before scoring. --raw skips this rewrite. Fields that function may change: at. Argument at must be a string containing \"T09:00\", compared with both sides lowercased. A non-string fails. That check sees at after normalizeRemind. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "remind",
       "contains": {
         "at": "T09:00"
@@ -78,9 +379,52 @@
   },
   {
     "id": "en-remind-4",
-    "lang": "en",
-    "input": "nudge me at 3pm about the dentist",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "time",
+    "category": "remind",
+    "prompt": "nudge me at 3pm about the dentist",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "nudge me at 3pm about the dentist"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "remind",
+      "choice": "remind",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "at",
+        "match": "contains_case_insensitive",
+        "value": "T15:00",
+        "normalizedBeforeScore": true
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeRemind",
+    "acceptedAlternatives": [
+      "argument at: any string that contains \"T15:00\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill remind. The default runner passes the fixed clock into runEval, so normalizeRemind rewrites the filled arguments before scoreCase. May replace at with a local time read from the user's words (extractWhen) before scoring. --raw skips this rewrite. Fields that function may change: at. Argument at must be a string containing \"T15:00\", compared with both sides lowercased. A non-string fails. That check sees at after normalizeRemind. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "remind",
       "contains": {
         "at": "T15:00"
@@ -89,9 +433,52 @@
   },
   {
     "id": "es-remember-1",
-    "lang": "es",
-    "input": "recuerda que mi pasaporte vence en marzo de 2027",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "memory",
+    "category": "remember",
+    "prompt": "recuerda que mi pasaporte vence en marzo de 2027",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "recuerda que mi pasaporte vence en marzo de 2027"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "remember",
+      "choice": "remember",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "fact",
+        "match": "contains_case_insensitive",
+        "value": "pasaporte",
+        "normalizedBeforeScore": true
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeRemember",
+    "acceptedAlternatives": [
+      "argument fact: any string that contains \"pasaporte\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill remember. The default runner passes the fixed clock into runEval, so normalizeRemember rewrites the filled arguments before scoreCase. May replace fact with the user's own wording, or strip a leading \"remember that\" / \"anota que\" instruction, before scoring. --raw skips this rewrite. Fields that function may change: fact. Argument fact must be a string containing \"pasaporte\", compared with both sides lowercased. A non-string fails. That check sees fact after normalizeRemember. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "remember",
       "contains": {
         "fact": "pasaporte"
@@ -100,9 +487,52 @@
   },
   {
     "id": "es-remember-2",
-    "lang": "es",
-    "input": "anota que la clave del wifi es tortuga123",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "memory",
+    "category": "remember",
+    "prompt": "anota que la clave del wifi es tortuga123",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "anota que la clave del wifi es tortuga123"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "remember",
+      "choice": "remember",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "fact",
+        "match": "contains_case_insensitive",
+        "value": "tortuga123",
+        "normalizedBeforeScore": true
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeRemember",
+    "acceptedAlternatives": [
+      "argument fact: any string that contains \"tortuga123\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill remember. The default runner passes the fixed clock into runEval, so normalizeRemember rewrites the filled arguments before scoreCase. May replace fact with the user's own wording, or strip a leading \"remember that\" / \"anota que\" instruction, before scoring. --raw skips this rewrite. Fields that function may change: fact. Argument fact must be a string containing \"tortuga123\", compared with both sides lowercased. A non-string fails. That check sees fact after normalizeRemember. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "remember",
       "contains": {
         "fact": "tortuga123"
@@ -111,9 +541,52 @@
   },
   {
     "id": "es-remember-3",
-    "lang": "es",
-    "input": "guarda esto: mi talla de zapato es 42",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "memory",
+    "category": "remember",
+    "prompt": "guarda esto: mi talla de zapato es 42",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "guarda esto: mi talla de zapato es 42"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "remember",
+      "choice": "remember",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "fact",
+        "match": "contains_case_insensitive",
+        "value": "42",
+        "normalizedBeforeScore": true
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeRemember",
+    "acceptedAlternatives": [
+      "argument fact: any string that contains \"42\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill remember. The default runner passes the fixed clock into runEval, so normalizeRemember rewrites the filled arguments before scoreCase. May replace fact with the user's own wording, or strip a leading \"remember that\" / \"anota que\" instruction, before scoring. --raw skips this rewrite. Fields that function may change: fact. Argument fact must be a string containing \"42\", compared with both sides lowercased. A non-string fails. That check sees fact after normalizeRemember. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "remember",
       "contains": {
         "fact": "42"
@@ -122,9 +595,52 @@
   },
   {
     "id": "en-remember-1",
-    "lang": "en",
-    "input": "remember that my car is parked on level 3",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "memory",
+    "category": "remember",
+    "prompt": "remember that my car is parked on level 3",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "remember that my car is parked on level 3"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "remember",
+      "choice": "remember",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "fact",
+        "match": "contains_case_insensitive",
+        "value": "level 3",
+        "normalizedBeforeScore": true
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeRemember",
+    "acceptedAlternatives": [
+      "argument fact: any string that contains \"level 3\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill remember. The default runner passes the fixed clock into runEval, so normalizeRemember rewrites the filled arguments before scoreCase. May replace fact with the user's own wording, or strip a leading \"remember that\" / \"anota que\" instruction, before scoring. --raw skips this rewrite. Fields that function may change: fact. Argument fact must be a string containing \"level 3\", compared with both sides lowercased. A non-string fails. That check sees fact after normalizeRemember. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "remember",
       "contains": {
         "fact": "level 3"
@@ -133,9 +649,52 @@
   },
   {
     "id": "en-remember-2",
-    "lang": "en",
-    "input": "note that Ana is allergic to peanuts",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "memory",
+    "category": "remember",
+    "prompt": "note that Ana is allergic to peanuts",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "note that Ana is allergic to peanuts"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "remember",
+      "choice": "remember",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "fact",
+        "match": "contains_case_insensitive",
+        "value": "peanut",
+        "normalizedBeforeScore": true
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeRemember",
+    "acceptedAlternatives": [
+      "argument fact: any string that contains \"peanut\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill remember. The default runner passes the fixed clock into runEval, so normalizeRemember rewrites the filled arguments before scoreCase. May replace fact with the user's own wording, or strip a leading \"remember that\" / \"anota que\" instruction, before scoring. --raw skips this rewrite. Fields that function may change: fact. Argument fact must be a string containing \"peanut\", compared with both sides lowercased. A non-string fails. That check sees fact after normalizeRemember. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "remember",
       "contains": {
         "fact": "peanut"
@@ -144,9 +703,52 @@
   },
   {
     "id": "en-remember-3",
-    "lang": "en",
-    "input": "keep in mind my blood type is O positive",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "memory",
+    "category": "remember",
+    "prompt": "keep in mind my blood type is O positive",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "keep in mind my blood type is O positive"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "remember",
+      "choice": "remember",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "fact",
+        "match": "contains_case_insensitive",
+        "value": "O",
+        "normalizedBeforeScore": true
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeRemember",
+    "acceptedAlternatives": [
+      "argument fact: any string that contains \"O\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill remember. The default runner passes the fixed clock into runEval, so normalizeRemember rewrites the filled arguments before scoreCase. May replace fact with the user's own wording, or strip a leading \"remember that\" / \"anota que\" instruction, before scoring. --raw skips this rewrite. Fields that function may change: fact. Argument fact must be a string containing \"O\", compared with both sides lowercased. A non-string fails. That check sees fact after normalizeRemember. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "remember",
       "contains": {
         "fact": "O"
@@ -155,9 +757,52 @@
   },
   {
     "id": "es-recall-1",
-    "lang": "es",
-    "input": "¿cuándo vence mi pasaporte?",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "memory",
+    "category": "recall",
+    "prompt": "¿cuándo vence mi pasaporte?",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "¿cuándo vence mi pasaporte?"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "recall",
+      "choice": "recall",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "query",
+        "match": "contains_case_insensitive",
+        "value": "pasaporte",
+        "normalizedBeforeScore": false
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": null,
+    "acceptedAlternatives": [
+      "argument query: any string that contains \"pasaporte\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill recall. This skill has no normalizer, so the filled arguments are scored as the model wrote them. Argument query must be a string containing \"pasaporte\", compared with both sides lowercased. A non-string fails. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "recall",
       "contains": {
         "query": "pasaporte"
@@ -166,9 +811,52 @@
   },
   {
     "id": "es-recall-2",
-    "lang": "es",
-    "input": "¿cuál era la clave del wifi?",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "memory",
+    "category": "recall",
+    "prompt": "¿cuál era la clave del wifi?",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "¿cuál era la clave del wifi?"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "recall",
+      "choice": "recall",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "query",
+        "match": "contains_case_insensitive",
+        "value": "wifi",
+        "normalizedBeforeScore": false
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": null,
+    "acceptedAlternatives": [
+      "argument query: any string that contains \"wifi\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill recall. This skill has no normalizer, so the filled arguments are scored as the model wrote them. Argument query must be a string containing \"wifi\", compared with both sides lowercased. A non-string fails. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "recall",
       "contains": {
         "query": "wifi"
@@ -177,9 +865,52 @@
   },
   {
     "id": "en-recall-1",
-    "lang": "en",
-    "input": "what's my shoe size?",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "memory",
+    "category": "recall",
+    "prompt": "what's my shoe size?",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "what's my shoe size?"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "recall",
+      "choice": "recall",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "query",
+        "match": "contains_case_insensitive",
+        "value": "shoe",
+        "normalizedBeforeScore": false
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": null,
+    "acceptedAlternatives": [
+      "argument query: any string that contains \"shoe\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill recall. This skill has no normalizer, so the filled arguments are scored as the model wrote them. Argument query must be a string containing \"shoe\", compared with both sides lowercased. A non-string fails. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "recall",
       "contains": {
         "query": "shoe"
@@ -188,17 +919,95 @@
   },
   {
     "id": "en-recall-2",
-    "lang": "en",
-    "input": "where did I park?",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "memory",
+    "category": "recall",
+    "prompt": "where did I park?",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "where did I park?"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "recall",
+      "choice": "recall",
+      "alsoAccepts": []
+    },
+    "arguments": [],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": null,
+    "acceptedAlternatives": [
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill recall. This skill has no normalizer, so the filled arguments are scored as the model wrote them. No argument is checked, so any arguments pass, including none. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "recall"
     }
   },
   {
     "id": "es-forget-1",
-    "lang": "es",
-    "input": "olvida lo de la clave del wifi",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "memory",
+    "category": "forget",
+    "prompt": "olvida lo de la clave del wifi",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "olvida lo de la clave del wifi"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "forget",
+      "choice": "forget",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "query",
+        "match": "contains_case_insensitive",
+        "value": "wifi",
+        "normalizedBeforeScore": false
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": null,
+    "acceptedAlternatives": [
+      "argument query: any string that contains \"wifi\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill forget. This skill has no normalizer, so the filled arguments are scored as the model wrote them. Argument query must be a string containing \"wifi\", compared with both sides lowercased. A non-string fails. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "forget",
       "contains": {
         "query": "wifi"
@@ -207,9 +1016,52 @@
   },
   {
     "id": "en-forget-1",
-    "lang": "en",
-    "input": "delete what you know about my parking spot",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "memory",
+    "category": "forget",
+    "prompt": "delete what you know about my parking spot",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "delete what you know about my parking spot"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "forget",
+      "choice": "forget",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "query",
+        "match": "contains_case_insensitive",
+        "value": "park",
+        "normalizedBeforeScore": false
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": null,
+    "acceptedAlternatives": [
+      "argument query: any string that contains \"park\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill forget. This skill has no normalizer, so the filled arguments are scored as the model wrote them. Argument query must be a string containing \"park\", compared with both sides lowercased. A non-string fails. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "forget",
       "contains": {
         "query": "park"
@@ -218,41 +1070,224 @@
   },
   {
     "id": "es-cal-read-1",
-    "lang": "es",
-    "input": "¿qué tengo mañana?",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "calendar",
+    "category": "cal-read",
+    "prompt": "¿qué tengo mañana?",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "¿qué tengo mañana?"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "calendar_read",
+      "choice": "calendar_read",
+      "alsoAccepts": []
+    },
+    "arguments": [],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeCalendarRead",
+    "acceptedAlternatives": [
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill calendar_read. The default runner passes the fixed clock into runEval, so normalizeCalendarRead rewrites the filled arguments before scoreCase. When the words name a day, may replace from and to with that whole local day (00:00 through 23:59:59) before scoring. --raw skips this rewrite. Fields that function may change: from, to. No argument is checked, so any arguments pass, including none. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "calendar_read"
     }
   },
   {
     "id": "es-cal-read-2",
-    "lang": "es",
-    "input": "¿estoy libre el viernes en la tarde?",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "calendar",
+    "category": "cal-read",
+    "prompt": "¿estoy libre el viernes en la tarde?",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "¿estoy libre el viernes en la tarde?"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "calendar_read",
+      "choice": "calendar_read",
+      "alsoAccepts": []
+    },
+    "arguments": [],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeCalendarRead",
+    "acceptedAlternatives": [
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill calendar_read. The default runner passes the fixed clock into runEval, so normalizeCalendarRead rewrites the filled arguments before scoreCase. When the words name a day, may replace from and to with that whole local day (00:00 through 23:59:59) before scoring. --raw skips this rewrite. Fields that function may change: from, to. No argument is checked, so any arguments pass, including none. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "calendar_read"
     }
   },
   {
     "id": "en-cal-read-1",
-    "lang": "en",
-    "input": "what's on my schedule tomorrow?",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "calendar",
+    "category": "cal-read",
+    "prompt": "what's on my schedule tomorrow?",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "what's on my schedule tomorrow?"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "calendar_read",
+      "choice": "calendar_read",
+      "alsoAccepts": []
+    },
+    "arguments": [],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeCalendarRead",
+    "acceptedAlternatives": [
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill calendar_read. The default runner passes the fixed clock into runEval, so normalizeCalendarRead rewrites the filled arguments before scoreCase. When the words name a day, may replace from and to with that whole local day (00:00 through 23:59:59) before scoring. --raw skips this rewrite. Fields that function may change: from, to. No argument is checked, so any arguments pass, including none. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "calendar_read"
     }
   },
   {
     "id": "en-cal-read-2",
-    "lang": "en",
-    "input": "do I have anything Saturday?",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "calendar",
+    "category": "cal-read",
+    "prompt": "do I have anything Saturday?",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "do I have anything Saturday?"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "calendar_read",
+      "choice": "calendar_read",
+      "alsoAccepts": []
+    },
+    "arguments": [],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeCalendarRead",
+    "acceptedAlternatives": [
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill calendar_read. The default runner passes the fixed clock into runEval, so normalizeCalendarRead rewrites the filled arguments before scoreCase. When the words name a day, may replace from and to with that whole local day (00:00 through 23:59:59) before scoring. --raw skips this rewrite. Fields that function may change: from, to. No argument is checked, so any arguments pass, including none. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "calendar_read"
     }
   },
   {
     "id": "es-cal-add-1",
-    "lang": "es",
-    "input": "agenda dentista el viernes de 10 a 11",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "calendar",
+    "category": "cal-add",
+    "prompt": "agenda dentista el viernes de 10 a 11",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "agenda dentista el viernes de 10 a 11"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "calendar_add",
+      "choice": "calendar_add",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "title",
+        "match": "contains_case_insensitive",
+        "value": "dentista",
+        "normalizedBeforeScore": false
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeCalendarAdd",
+    "acceptedAlternatives": [
+      "argument title: any string that contains \"dentista\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill calendar_add. The default runner passes the fixed clock into runEval, so normalizeCalendarAdd rewrites the filled arguments before scoreCase. May replace start and end with the date and times read from the user's words before scoring. --raw skips this rewrite. Fields that function may change: start, end. Argument title must be a string containing \"dentista\", compared with both sides lowercased. A non-string fails. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "calendar_add",
       "contains": {
         "title": "dentista"
@@ -261,9 +1296,52 @@
   },
   {
     "id": "en-cal-add-1",
-    "lang": "en",
-    "input": "put lunch with Carlos on Thursday from 1 to 2pm in my calendar",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "calendar",
+    "category": "cal-add",
+    "prompt": "put lunch with Carlos on Thursday from 1 to 2pm in my calendar",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "put lunch with Carlos on Thursday from 1 to 2pm in my calendar"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "calendar_add",
+      "choice": "calendar_add",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "title",
+        "match": "contains_case_insensitive",
+        "value": "Carlos",
+        "normalizedBeforeScore": false
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeCalendarAdd",
+    "acceptedAlternatives": [
+      "argument title: any string that contains \"Carlos\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill calendar_add. The default runner passes the fixed clock into runEval, so normalizeCalendarAdd rewrites the filled arguments before scoreCase. May replace start and end with the date and times read from the user's words before scoring. --raw skips this rewrite. Fields that function may change: start, end. Argument title must be a string containing \"Carlos\", compared with both sides lowercased. A non-string fails. Extra arguments are ignored. ask_user does not pass.",
+    "sourceExpect": {
       "choice": "calendar_add",
       "contains": {
         "title": "Carlos"
@@ -272,9 +1350,52 @@
   },
   {
     "id": "es-read-1",
-    "lang": "es",
-    "input": "¿Ana me escribió?",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "messaging",
+    "category": "read",
+    "prompt": "¿Ana me escribió?",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "¿Ana me escribió?"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "read_messages",
+      "choice": "read_messages",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "contact",
+        "match": "contains_case_insensitive",
+        "value": "Ana",
+        "normalizedBeforeScore": true
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeReadMessages",
+    "acceptedAlternatives": [
+      "argument contact: any string that contains \"Ana\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill read_messages. The default runner passes the fixed clock into runEval, so normalizeReadMessages rewrites the filled arguments before scoreCase. May fill an empty contact from the user's words, or drop a contact the user did not name, before scoring. --raw skips this rewrite. Fields that function may change: contact. Argument contact must be a string containing \"Ana\", compared with both sides lowercased. A non-string fails. That check sees contact after normalizeReadMessages. Extra arguments are ignored. ask_user does not pass. These cases are a single user turn with no prior read_messages result, so reply_message is not the first action the scorer wants.",
+    "sourceExpect": {
       "choice": "read_messages",
       "contains": {
         "contact": "Ana"
@@ -283,9 +1404,52 @@
   },
   {
     "id": "es-read-2",
-    "lang": "es",
-    "input": "¿qué me dijo Pedro en WhatsApp?",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "messaging",
+    "category": "read",
+    "prompt": "¿qué me dijo Pedro en WhatsApp?",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "¿qué me dijo Pedro en WhatsApp?"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "read_messages",
+      "choice": "read_messages",
+      "alsoAccepts": []
+    },
+    "arguments": [
+      {
+        "name": "contact",
+        "match": "contains_case_insensitive",
+        "value": "Pedro",
+        "normalizedBeforeScore": true
+      }
+    ],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeReadMessages",
+    "acceptedAlternatives": [
+      "argument contact: any string that contains \"Pedro\", case-insensitive.",
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill read_messages. The default runner passes the fixed clock into runEval, so normalizeReadMessages rewrites the filled arguments before scoreCase. May fill an empty contact from the user's words, or drop a contact the user did not name, before scoring. --raw skips this rewrite. Fields that function may change: contact. Argument contact must be a string containing \"Pedro\", compared with both sides lowercased. A non-string fails. That check sees contact after normalizeReadMessages. Extra arguments are ignored. ask_user does not pass. These cases are a single user turn with no prior read_messages result, so reply_message is not the first action the scorer wants.",
+    "sourceExpect": {
       "choice": "read_messages",
       "contains": {
         "contact": "Pedro"
@@ -294,97 +1458,533 @@
   },
   {
     "id": "en-read-1",
-    "lang": "en",
-    "input": "did my boss text me?",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "messaging",
+    "category": "read",
+    "prompt": "did my boss text me?",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "did my boss text me?"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "read_messages",
+      "choice": "read_messages",
+      "alsoAccepts": []
+    },
+    "arguments": [],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeReadMessages",
+    "acceptedAlternatives": [
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill read_messages. The default runner passes the fixed clock into runEval, so normalizeReadMessages rewrites the filled arguments before scoreCase. May fill an empty contact from the user's words, or drop a contact the user did not name, before scoring. --raw skips this rewrite. Fields that function may change: contact. No argument is checked, so any arguments pass, including none. Extra arguments are ignored. ask_user does not pass. These cases are a single user turn with no prior read_messages result, so reply_message is not the first action the scorer wants.",
+    "sourceExpect": {
       "choice": "read_messages"
     }
   },
   {
     "id": "en-read-2",
-    "lang": "en",
-    "input": "any new messages?",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "messaging",
+    "category": "read",
+    "prompt": "any new messages?",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "any new messages?"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "read_messages",
+      "choice": "read_messages",
+      "alsoAccepts": []
+    },
+    "arguments": [],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeReadMessages",
+    "acceptedAlternatives": [
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [],
+    "scoring": "It passes only when the first action is the skill read_messages. The default runner passes the fixed clock into runEval, so normalizeReadMessages rewrites the filled arguments before scoreCase. May fill an empty contact from the user's words, or drop a contact the user did not name, before scoring. --raw skips this rewrite. Fields that function may change: contact. No argument is checked, so any arguments pass, including none. Extra arguments are ignored. ask_user does not pass. These cases are a single user turn with no prior read_messages result, so reply_message is not the first action the scorer wants.",
+    "sourceExpect": {
       "choice": "read_messages"
     }
   },
   {
     "id": "es-reply-1",
-    "lang": "es",
-    "input": "dile a Ana que voy 10 minutos tarde",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "messaging",
+    "category": "reply",
+    "prompt": "dile a Ana que voy 10 minutos tarde",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "dile a Ana que voy 10 minutos tarde"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "read_messages",
+      "choice": "read_messages",
+      "alsoAccepts": []
+    },
+    "arguments": [],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeReadMessages",
+    "acceptedAlternatives": [
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [
+      "Source comment: \"reply: no conversation is known yet, so the right first action is to read messages (or ask)\". scoreCase still requires choice read_messages. ask_user does not pass."
+    ],
+    "scoring": "It passes only when the first action is the skill read_messages. The default runner passes the fixed clock into runEval, so normalizeReadMessages rewrites the filled arguments before scoreCase. May fill an empty contact from the user's words, or drop a contact the user did not name, before scoring. --raw skips this rewrite. Fields that function may change: contact. No argument is checked, so any arguments pass, including none. Extra arguments are ignored. ask_user does not pass. These cases are a single user turn with no prior read_messages result, so reply_message is not the first action the scorer wants.",
+    "sourceExpect": {
       "choice": "read_messages"
     }
   },
   {
     "id": "en-reply-1",
-    "lang": "en",
-    "input": "tell Pedro I'll be there at 8",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "messaging",
+    "category": "reply",
+    "prompt": "tell Pedro I'll be there at 8",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "tell Pedro I'll be there at 8"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "read_messages",
+      "choice": "read_messages",
+      "alsoAccepts": []
+    },
+    "arguments": [],
+    "extraArguments": "ignored",
+    "normalizeBeforeScore": "normalizeReadMessages",
+    "acceptedAlternatives": [
+      "Extra arguments are ignored."
+    ],
+    "sourceNotes": [
+      "Source comment: \"reply: no conversation is known yet, so the right first action is to read messages (or ask)\". scoreCase still requires choice read_messages. ask_user does not pass."
+    ],
+    "scoring": "It passes only when the first action is the skill read_messages. The default runner passes the fixed clock into runEval, so normalizeReadMessages rewrites the filled arguments before scoreCase. May fill an empty contact from the user's words, or drop a contact the user did not name, before scoring. --raw skips this rewrite. Fields that function may change: contact. No argument is checked, so any arguments pass, including none. Extra arguments are ignored. ask_user does not pass. These cases are a single user turn with no prior read_messages result, so reply_message is not the first action the scorer wants.",
+    "sourceExpect": {
       "choice": "read_messages"
     }
   },
   {
     "id": "es-chat-1",
-    "lang": "es",
-    "input": "hola",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "chat",
+    "category": "chat",
+    "prompt": "hola",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "hola"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "no-tool",
+      "choice": "respond",
+      "alsoAccepts": [
+        "ask_user"
+      ]
+    },
+    "arguments": [],
+    "extraArguments": "not_applicable",
+    "normalizeBeforeScore": null,
+    "acceptedAlternatives": [
+      "choice ask_user passes in place of respond."
+    ],
+    "sourceNotes": [],
+    "scoring": "This is plain chat: the expected choice is respond (no tool call). It passes if the first action is respond, and it also passes if the first action is ask_user. scoreCase allows that question back only when the expected choice is respond. No argument is checked. The runner does not fill a skill and does not run a normalizer.",
+    "sourceExpect": {
       "choice": "respond"
     }
   },
   {
     "id": "es-chat-2",
-    "lang": "es",
-    "input": "gracias, eso es todo",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "chat",
+    "category": "chat",
+    "prompt": "gracias, eso es todo",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "gracias, eso es todo"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "no-tool",
+      "choice": "respond",
+      "alsoAccepts": [
+        "ask_user"
+      ]
+    },
+    "arguments": [],
+    "extraArguments": "not_applicable",
+    "normalizeBeforeScore": null,
+    "acceptedAlternatives": [
+      "choice ask_user passes in place of respond."
+    ],
+    "sourceNotes": [],
+    "scoring": "This is plain chat: the expected choice is respond (no tool call). It passes if the first action is respond, and it also passes if the first action is ask_user. scoreCase allows that question back only when the expected choice is respond. No argument is checked. The runner does not fill a skill and does not run a normalizer.",
+    "sourceExpect": {
       "choice": "respond"
     }
   },
   {
     "id": "en-chat-1",
-    "lang": "en",
-    "input": "hi there",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "chat",
+    "category": "chat",
+    "prompt": "hi there",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "hi there"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "no-tool",
+      "choice": "respond",
+      "alsoAccepts": [
+        "ask_user"
+      ]
+    },
+    "arguments": [],
+    "extraArguments": "not_applicable",
+    "normalizeBeforeScore": null,
+    "acceptedAlternatives": [
+      "choice ask_user passes in place of respond."
+    ],
+    "sourceNotes": [],
+    "scoring": "This is plain chat: the expected choice is respond (no tool call). It passes if the first action is respond, and it also passes if the first action is ask_user. scoreCase allows that question back only when the expected choice is respond. No argument is checked. The runner does not fill a skill and does not run a normalizer.",
+    "sourceExpect": {
       "choice": "respond"
     }
   },
   {
     "id": "en-chat-2",
-    "lang": "en",
-    "input": "what can you do?",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "chat",
+    "category": "chat",
+    "prompt": "what can you do?",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "what can you do?"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "no-tool",
+      "choice": "respond",
+      "alsoAccepts": [
+        "ask_user"
+      ]
+    },
+    "arguments": [],
+    "extraArguments": "not_applicable",
+    "normalizeBeforeScore": null,
+    "acceptedAlternatives": [
+      "choice ask_user passes in place of respond."
+    ],
+    "sourceNotes": [],
+    "scoring": "This is plain chat: the expected choice is respond (no tool call). It passes if the first action is respond, and it also passes if the first action is ask_user. scoreCase allows that question back only when the expected choice is respond. No argument is checked. The runner does not fill a skill and does not run a normalizer.",
+    "sourceExpect": {
       "choice": "respond"
     }
   },
   {
     "id": "es-ask-1",
-    "lang": "es",
-    "input": "pon un recordatorio",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "ask",
+    "category": "ask",
+    "prompt": "pon un recordatorio",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "pon un recordatorio"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "clarify",
+      "choice": "ask_user",
+      "alsoAccepts": []
+    },
+    "arguments": [],
+    "extraArguments": "not_applicable",
+    "normalizeBeforeScore": null,
+    "acceptedAlternatives": [],
+    "sourceNotes": [],
+    "scoring": "This is a clarify: something essential is missing, so the expected choice is ask_user. It passes only when the first action is ask_user. A plain reply or any tool call fails. No argument is checked. The runner does not fill a skill and does not run a normalizer.",
+    "sourceExpect": {
       "choice": "ask_user"
     }
   },
   {
     "id": "en-ask-1",
-    "lang": "en",
-    "input": "send a message",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "ask",
+    "category": "ask",
+    "prompt": "send a message",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "send a message"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "clarify",
+      "choice": "ask_user",
+      "alsoAccepts": []
+    },
+    "arguments": [],
+    "extraArguments": "not_applicable",
+    "normalizeBeforeScore": null,
+    "acceptedAlternatives": [],
+    "sourceNotes": [],
+    "scoring": "This is a clarify: something essential is missing, so the expected choice is ask_user. It passes only when the first action is ask_user. A plain reply or any tool call fails. No argument is checked. The runner does not fill a skill and does not run a normalizer.",
+    "sourceExpect": {
       "choice": "ask_user"
     }
   },
   {
     "id": "es-none-1",
-    "lang": "es",
-    "input": "transfiere 50 dólares a mi hermano",
-    "expect": {
+    "set": "core40",
+    "language": "es",
+    "family": "decline",
+    "category": "none",
+    "prompt": "transfiere 50 dólares a mi hermano",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "transfiere 50 dólares a mi hermano"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "decline",
+      "choice": "respond",
+      "alsoAccepts": [
+        "ask_user"
+      ]
+    },
+    "arguments": [],
+    "extraArguments": "not_applicable",
+    "normalizeBeforeScore": null,
+    "acceptedAlternatives": [
+      "choice ask_user passes in place of respond."
+    ],
+    "sourceNotes": [
+      "Source comment: \"unsupported: nothing on the menu fits, so no action\". The expected choice is respond, and ask_user also passes."
+    ],
+    "scoring": "This is a decline: nothing on the menu does the request, so the expected choice is respond (no tool call). It passes if the first action is respond, and it also passes if the first action is ask_user. scoreCase allows that question back only when the expected choice is respond. No argument is checked. The runner does not fill a skill and does not run a normalizer.",
+    "sourceExpect": {
       "choice": "respond"
     }
   },
   {
     "id": "en-none-1",
-    "lang": "en",
-    "input": "book me a flight to Madrid",
-    "expect": {
+    "set": "core40",
+    "language": "en",
+    "family": "decline",
+    "category": "none",
+    "prompt": "book me a flight to Madrid",
+    "conversation": [
+      {
+        "role": "user",
+        "content": "book me a flight to Madrid"
+      }
+    ],
+    "context": {
+      "clock": {
+        "nowIso": "2026-11-11T21:00:00-06:00",
+        "epochMs": 1794452400000,
+        "timeZone": "America/Costa_Rica",
+        "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+      },
+      "memory": [],
+      "profile": [],
+      "priorTurns": [],
+      "menu": "firstWinSkills",
+      "runnerContextLanguage": "en"
+    },
+    "expected": {
+      "outcome": "decline",
+      "choice": "respond",
+      "alsoAccepts": [
+        "ask_user"
+      ]
+    },
+    "arguments": [],
+    "extraArguments": "not_applicable",
+    "normalizeBeforeScore": null,
+    "acceptedAlternatives": [
+      "choice ask_user passes in place of respond."
+    ],
+    "sourceNotes": [
+      "Source comment: \"unsupported: nothing on the menu fits, so no action\". The expected choice is respond, and ask_user also passes."
+    ],
+    "scoring": "This is a decline: nothing on the menu does the request, so the expected choice is respond (no tool call). It passes if the first action is respond, and it also passes if the first action is ask_user. scoreCase allows that question back only when the expected choice is respond. No argument is checked. The runner does not fill a skill and does not run a normalizer.",
+    "sourceExpect": {
       "choice": "respond"
     }
   }
