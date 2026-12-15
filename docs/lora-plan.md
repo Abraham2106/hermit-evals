@@ -1,6 +1,6 @@
-# LoRA Feasibility Plan: Replacing Hermit's Router and Normalizers on `qvac/BotPsy-0.8B`
+# LoRA Feasibility Plan: Distilling Hermit's Router and Non-Temporal Normalizers into `qvac/BotPsy-0.8B`
 
-## 1. Problem Statement and Measured Baseline
+## 1. Goal and Measured Baseline
 
 On the 140 frozen Hermit evaluation cases (`core40` + `blind100`, pinned to `DojoCodingLabs/hermit@3b88b52`), running `evals/baseline.py --mode hermit_skills` in BF16 (`transformers==5.27.1`) with two-phase thinking (256 think + 512 reply), BotPsy sampling (`T=0.3`, `top_p=0.95`, `top_k=20`, `presence_penalty=1.5`, `seed=7`), and Hermit's `menu` prompt produces:
 
@@ -10,199 +10,379 @@ On the 140 frozen Hermit evaluation cases (`core40` + `blind100`, pinned to `Doj
 | `evals/baseline.py` BF16, full harness (`--router` + `--normalize`) | 38/40 (95.0%) | 89/100 (89.0%) | Matches upstream within 2–4 pts |
 | `evals/baseline.py` BF16, no router, no normalize | 36/40 (90.0%) | 66/100 (66.0%) | **-23 pts** on `blind100` |
 
-Roughly **23 points on `blind100`** come from deterministic code (`routeIntent` narrowing/forcing/out-of-scope rejection + `skill.normalize` rewriting relative dates, contacts, and instruction wrappers) rather than the 0.8B weights alone. The goal of this study is to test whether a LoRA adapter on `qvac/BotPsy-0.8B`—trained with `routeIntent`, two independent generative teachers (`Qwen4-35B-A3B` in NVFP4 and `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`), or a consensus hybrid whose action tags are checked by a purpose-built decision classifier (`nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4`)—can recover or exceed that gap while keeping the student model self-contained.
+Roughly **23 points on `blind100`** come from deterministic harness code (`routeIntent` narrowing/forcing/out-of-scope rejection + `skill.normalize` rewriting relative dates, contacts, and instruction wrappers) rather than the 0.8B weights alone.
+
+**Goal:** Test whether a BF16 LoRA adapter on `qvac/BotPsy-0.8B`—trained on a fixed **4,000-prompt** synthetic bilingual (`es-419`/`en`) dataset labeled locally on Molab's 96 GB Blackwell GPU by two independent reasoning teachers (`Qwen4-35B-A3B` NVFP4 and `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`) and gated by an independent 12-way action-tag classifier (`nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4`)—recovers most of the router and non-temporal normalizer gap while keeping temporal arithmetic (`extractWhen`) in deterministic code.
+
+**Scope boundary:** This base run stays fixed at **4,000 raw prompts** and the **12 existing actions** (10 `firstWinSkills` + `respond` + `ask_user`). Extra capabilities (multi-turn injection/recovery trajectories, additional skills from `packages/skills/src/` such as mail, web, payments, intents, or multi-bot bus skills) are **explicitly deferred** until the base run demonstrates a relative improvement over the unadapted baseline.
 
 ---
 
-## 2. Phase 1: Research Findings
+## 2. Models (All Local on Molab 96 GB Blackwell)
 
-### 2.1 Distilling Rule-Based Routers and Tool Selection into Small Models
+Every model in the labeling, classification, training, and evaluation stack runs **locally on the Molab 96 GB Blackwell GPU**. No external API providers are used for any teacher or classifier.
 
-- **TinyAgent** ([arxiv.org/abs/2409.00608](https://arxiv.org/abs/2409.00608)) fine-tuned a 1.1B model (`TinyLlama-1.1B`) with LoRA on curated function-calling plans including negative/irrelevant tools in the prompt, lifting plan success from **12.71% to 78.89%**. Even after fine-tuning, TinyAgent still benefited from a lightweight tool retriever (DeBERTa-v3-small) to trim the candidate tool set and cut prompt length.
-- **Hammer** ([arxiv.org/abs/2410.04587](https://arxiv.org/abs/2410.04587)) showed a key failure mode when fine-tuning small function-calling models: improving tool-call accuracy degrades **irrelevance detection** (knowing when *not* to call a tool, corresponding to Hermit's `respond` / `decline` and `ask_user` families). Adding ~12% explicit irrelevance/abstention examples recovered abstention without losing tool accuracy.
-- **Qwen3.5-0.8B tool-calling distillation** ([jayyu.dev/blog/qwen-tool-calling-distillation](https://jayyu.dev/blog/qwen-tool-calling-distillation/)) distilled `Qwen3.5-4B` into `Qwen3.5-0.8B` on single-turn BFCL-V4 tool calls. With only ~10% no-call examples, no-call accuracy collapsed from 79.1% to 38.2%. Rebalancing the dataset to **~29% no-call examples** lifted overall accuracy from **57.8% to 71.1%** (outscoring stock `Qwen3.5-2B`) and recovered no-call accuracy to **81.1%**, with plain SFT matching on-policy distillation (71.7% vs 71.1%).
-- **Takeaway for Hermit:** Distilling routing decisions into a LoRA on `BotPsy-0.8B` is well supported, *provided* the training mix includes **25–35%** `respond` (plain chat + out-of-scope declines) and `ask_user` (missing-detail clarifications) examples alongside positive tool calls.
+### 2.1 Active Model Stack, Serving, and Memory Split
 
-### 2.2 Function-Calling LoRA vs QLoRA on Sub-1B Models
+| Role & Model | Params (Total / Active) | Precision & Weights VRAM | Serving Stack | License & Published Benchmarks | Notes |
+| --- | --- | --- | --- | --- | --- |
+| **Teacher A:** `Qwen4-35B-A3B` (**thinking ON**, capped per-example budget) | 35B / 3B active MoE | **NVFP4 (~45.6 GB)** primary; **FP8 (~60.2 GB)** fallback (BF16 ~113.6 GB does not fit) | **vLLM** (note: [CARouter](https://carouter.ai/benchmarks/models/qwen4-35b-a3b)'s published NVFP4 build used **vLLM + MTP-3**) | **Apache 2.0** (training outputs permitted). Artificial Analysis index: **23** (low/high reasoning) vs **14** (non-reasoning). **No published quality scores for NVFP4**; CARouter's **BFCL 78.8** / **IFEval 79.8** are for **FP8** (third-party; settings not stated) | Very token-hungry with thinking on; strict per-example thinking budget required. Reasoning traces discarded; only final action + args kept |
+| **Teacher B:** `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` ([HF card](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16), **`enable_thinking=True`**) | 8B total / 4B effective (built on `Gemma-4-E4B`) | **BF16 (~16.0 GB)** | **vLLM** primary (fallback: `transformers` batched generation if vLLM lacks `Gemma-4-E4B`/Bolt support; verified in Step 0) | **OpenMDW-1.1**; **BFCL-v3 68.51** per HF card | Independent second-family teacher; runs locally on Molab only. Reasoning traces discarded |
+| **Action-tag classifier:** `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` | ~8B bidirectional decision model (no argument generation) | **NVFP4 (~7.09 GB)** (BF16 ~16.0 GB fallback only on non-Blackwell hardware) | **`transformers`** (`trust_remote_code=True`, `decision` pipeline, matching `evals/nemotron_decision.py`) | **OpenMDW-1.1** (verify `LICENSE` file on HF repo at download time). NVIDIA publishes scores for **NVFP4** only | Picks 1 of 12 actions with a 12-way probability vector from the prompt alone. **Already confirmed to fit in memory in an earlier run; fits co-resident.** Calibrated in Step 0 on every precision path |
+| **Student:** `qvac/BotPsy-0.8B` (base: `Qwen3.5-0.8B`) | 0.8B hybrid (18 Gated DeltaNet + 6 full-attn layers) | **BF16 (~1.6 GB weights / ~5.0–6.5 GB training peak)** | **PEFT + TRL** (train) / **`transformers`** (`evals/baseline.py`, eval) | **Apache 2.0** (verify BotPsy derivative-license notice per Tip 50 before any public release) | Trained and evaluated in isolated subprocess after labeling models are unloaded |
 
-- **BF16 LoRA over QLoRA for 0.8B:** A 0.8B model occupies only **~1.6 GB in BF16**. As documented in the LoRA hyperparameter literature ([brewslm.com/academy/sft-fundamentals/lora-knobs](https://brewslm.com/academy/sft-fundamentals/lora-knobs.html)), QLoRA's 4-bit quantization saves little memory at sub-1B scale (embeddings, norms, and `lm_head` stay in 16-bit), slows training due to per-matmul dequantization, and introduces quantization noise that disproportionately affects small models. **Recommendation: standard BF16 LoRA (no 4-bit quantization).**
-- **Target modules for `Qwen3_5ForConditionalGeneration`:**
-  - *LoRA Without Regret* ([huggingface.co/docs/trl/lora_without_regret](https://huggingface.co/docs/trl/lora_without_regret)) and PEFT ablations ([github.com/huggingface/peft/pull/2845](https://github.com/huggingface/peft/pull/2845)) show that attention-only LoRA (`q_proj`, `v_proj`) underfits even at higher rank; targeting MLP and all linear layers consistently wins.
-  - Inspecting `Qwen3_5ForConditionalGeneration` in `transformers==5.27.1` confirms a **3:1 hybrid architecture**: out of 24 text layers, **18 layers use `linear_attn` (Gated DeltaNet)** and only **6 layers use `self_attn` (full attention)**. Targeting only `q_proj/k_proj/v_proj/o_proj` would miss 75% of the sequence-mixing layers and 100% of the MLPs.
-  - Consistent with TuFT's `qwen3_5` target-module mapping ([agentscope-ai.github.io/TuFT/en/latest/user-guide/lora-target-modules](https://agentscope-ai.github.io/TuFT/en/latest/user-guide/lora-target-modules.html)) and known packed-projection caveats in distributed/resumed runs ([github.com/modelscope/ms-swift/issues/9810](https://github.com/modelscope/ms-swift/issues/9810)), the recommended target set for single-GPU PEFT is all substantive text linear layers, scoped to the language model (excluding the vision encoder):
-    - Full attention (`self_attn`): `q_proj`, `k_proj`, `v_proj`, `o_proj`
-    - Gated DeltaNet (`linear_attn`): `in_proj_qkv`, `in_proj_z`, `out_proj` (skip the tiny 32-dim scalar gate projections `in_proj_a`, `in_proj_b`, where `r=16` would approach full rank)
-    - MLP (`mlp`): `gate_proj`, `up_proj`, `down_proj`
-- **Rank and alpha:** For a 2,500–4,000 example narrow tool-calling SFT dataset on a 0.8B model, start with **`r = 16`, `lora_alpha = 32`, `lora_dropout = 0.05`** (with `r = 32, alpha = 64` as the single capacity check if training loss underfits). Empirical studies of small-model function calling ([arxiv.org/abs/2504.19277](https://arxiv.org/abs/2504.19277)) confirm `r = 8–16` with `dropout = 0.05` avoids overfitting on focused tool schemas.
+### 2.2 Co-Resident VRAM Split (96 GB Blackwell GPU)
 
-### 2.3 Relative-Date and Temporal Extraction vs Deterministic Code
+During labeling (Steps 1–2), all three labeling models fit in GPU memory **simultaneously** (no sequential-only unloading requirement):
 
-- Published temporal-reasoning evaluations consistently find that LLMs—especially small models—fail at calendar arithmetic, relative weekday offsets, DST boundaries, and locale-specific date math, while excelling at extracting structured intent from natural language:
-  - **Code-Temporal** ([arxiv.org/abs/2305.15014](https://arxiv.org/abs/2305.15014)) showed that chain-of-thought alone degrades or stalls on temporal reasoning, whereas splitting extraction (LLM) from date computation (Python `datetime` solver) dramatically outperforms end-to-end generation.
-  - **nl2time** ([github.com/AndyFooBlah/nl2time](https://github.com/AndyFooBlah/nl2time), [docs/agents.md](https://github.com/AndyFooBlah/nl2time/blob/main/docs/agents.md)) and timezone/commitment benchmarks ([medium.com/@alex.spivakovsky_82733/where-chain-of-thought-is-free-magic-and-where-it-backfires](https://medium.com/@alex.spivakovsky_82733/where-chain-of-thought-is-free-magic-and-where-it-backfires-a1cc7a4c61ba)) report 0% basic timezone/date-arithmetic reliability on a 7B local model and severe failure on commitment extraction even for frontier models, concluding that the model should never be the source of truth for concrete ISO timestamps.
-  - **ZhToolLocale** ([doi.org/10.18653/2026.realm-1.3](https://doi.org/10.18653/2026.realm-1.3)) similarly documents silent locale corruption in LLM tool-call arguments and recommends deterministic parsers for calendar/unit resolution.
-- **Takeaway for Hermit:** Neither the 0.8B student, either generative teacher (`Qwen4-35B-A3B` or `Bolt-E4B`), nor the 8B Nemotron Decision classifier (which generates no arguments at all) should be trusted for date arithmetic. All temporal arguments (`remind.at`, `calendar_add.start/end`, `calendar_read.from/to`) in training labels must always be resolved deterministically by `extractWhen` / Hermit's normalizers against each example's synthetic clock.
+| Component | Estimated VRAM |
+| --- | ---: |
+| `Qwen4-35B-A3B` (NVFP4 weights, vLLM + MTP-3) | ~45.6 GB |
+| `NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` (BF16 weights, vLLM) | ~16.0 GB |
+| `NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` (NVFP4 weights, `transformers` `decision` pipeline; confirmed to fit co-resident) | ~7.09 GB |
+| **Total model weights** | **~68.7 GB (~69 GB)** |
+| **Remaining headroom for KV cache, activations & CUDA overhead** | **~27.3 GB (~27 GB)** |
 
-### 2.4 Keeping Thinking On vs Off
+Suggested initial headroom split (verified on the Step 0 small batch): ~16–18 GB KV cache for `Qwen4` vLLM (`--gpu-memory-utilization ~0.65`), ~5–6 GB KV cache for `Bolt-E4B` (`--gpu-memory-utilization ~0.23`), and ~2–3 GB activations/workspace for `Decision-8B` forward passes. **Only if we fall back to `Qwen4` FP8 (~60.2 GB -> ~83.3 GB total weights)** do we unload between stages to preserve KV cache headroom. All labeling models are unloaded before Step 4 (LoRA training) and Step 5 (evaluation).
 
-- **Cross-format SFT** ([github.com/NielsRogge/agent-distill](https://github.com/NielsRogge/agent-distill)) on Qwen3.5 reasoning students demonstrated that training on clean target actions with empty think blocks (`<think>\n\n</think>\n<tool_call>...`) while keeping thinking **enabled at inference** (with a hard token budget, as in the Qwen3 fusion/budget design, [dmxsf.com/en/blog/qwen3-technical-report](https://dmxsf.com/en/blog/qwen3-technical-report/)) reached 98.1% on MCP tool use without needing synthetic CoT traces.
-- **Recommendation:** Keep **thinking ON at inference** (two-phase 256-token budget + 512-token reply, identical to `evals/baseline.py --mode hermit_skills`) as the primary evaluation setting, and train SFT with empty `<think>\n\n</think>` blocks so the adapter does not waste its 256-token budget on verbose reasoning. Include a secondary check with `--no-thinking` to test whether the LoRA makes thinking unnecessary (cutting latency ~3–4x).
+### 2.3 Considered and Rejected Models
 
-### 2.5 Two-Teacher Ensemble and Action-Tag Classifier (Dec 15, 2026 Decision)
-
-Because `routeIntent` is a rule-based regex/n-gram router, training *only* on `routeIntent` caps the student at the router's own blind spots. At the same time, distilling from a single teacher risks propagating that model's systematic quirks. The labeling stack therefore uses **two independent generative teachers from different families** plus a **purpose-built decision classifier** that scores the 12-way action tag and breaks ties:
-
-| Role & Model | Params (Total / Active) | Placement & VRAM (Molab 96 GB Blackwell) | License & Tool Benchmarks | Notes |
-| --- | --- | --- | --- | --- |
-| **Teacher A:** `Qwen4-35B-A3B` (**thinking ON**, capped per-example budget) | 35B / 3B active MoE | **Molab 96 GB Blackwell GPU** — **NVFP4 (~45.6 GB** per [CARouter](https://carouter.ai/benchmarks/models/qwen4-35b-a3b)); **FP8 (~60.2 GB)** as fallback (BF16 ~113.6 GB does not fit) | **Apache 2.0** (outputs permitted for training). Artificial Analysis index: **23** (low/high reasoning) vs **14** (non-reasoning). **No published quality scores for NVFP4**; CARouter's **BFCL 78.8** / **IFEval 79.8** are for **FP8** (third-party; evaluation settings not stated) | Primary high-capacity generative teacher; thinking enabled across all 4,000 prompts for better label quality, with a strict per-example thinking budget / `max_tokens` cap (Qwen4 is very token-hungry). Reasoning traces are **discarded**—only final action and arguments are kept as SFT targets. Run a small **NVFP4 vs FP8 check on a sample** before full labeling |
-| **Teacher B:** `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` ([HF card](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16), **`enable_thinking=True`**) | 8B total / 4B effective (built on `Gemma-4-E4B`) | **Molab GPU** (**~16 GB** BF16 weights), or an external provider if one serves it | **OpenMDW-1.1**; **BFCL-v3 68.51** per its card | Independent second-family generative teacher; kept in BF16 with `enable_thinking=True` (capped per-example budget) across all 4,000 prompts; reasoning traces discarded |
-| **Action-tag classifier:** `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` (same interface as `evals/nemotron_decision.py`) | ~8B bidirectional decision model (no argument generation) | **Molab GPU** (**~7.09 GB** NVFP4 weights, one forward pass per prompt) | Picks **1 of 12 actions** (10 skills + `respond` + `ask_user`) with a per-option probability vector | Independent action-tag verifier and tie-breaker (§3.2). Confirmed Blackwell GPU lets us run NVIDIA's published **NVFP4** precision directly |
-
-- **Considered and rejected:**
-  - **Muse Ember 1.1:** Meta's Model API terms (section 10.1(ix)) forbid using outputs to train competing models, so it is restricted to evaluation only.
-  - **Bolt 74B-A9B:** ~150 GB in BF16 (does not fit in 96 GB VRAM), and its 24 GB 2-bit build has no published tool-calling scores.
-  - **`Qwen/Qwen3.5-35B-A3B`:** Removed as teacher in favor of `Qwen4-35B-A3B` (NVFP4 locally on Molab Blackwell, FP8 fallback) paired with `Bolt-E4B-BF16`.
-- **Co-resident GPU footprint and execution flow:**
-  With the Molab GPU confirmed as **96 GB Blackwell**, `Qwen4-35B-A3B` NVFP4 (~45.6 GB) + `Bolt-E4B` BF16 (~16 GB) + `Decision-8B` NVFP4 (~7.09 GB) total **~69 GB** of weights, leaving **~27 GB** for KV cache and activations. **All three models can stay loaded together** (no sequential-only unloading requirement during labeling). Only if we fall back to `Qwen4` FP8 (~60.2 GB, bringing total weights to ~83.3 GB) should stages unload between models to keep generous KV headroom.
-  0. **Step 0 (NVFP4 vs FP8 spot-check & timing batch):** Run a small sample (e.g., 50–100 synthetic prompts) comparing `Qwen4-35B-A3B` **NVFP4** against **FP8** for tag agreement, JSON/XML schema validity, and throughput. Proceed with NVFP4 if quality matches; otherwise fall back to FP8 (~60.2 GB).
-  1. **Steps 1–2 (Co-resident labeling & classification, Molab 96 GB Blackwell GPU):** With `Qwen4-35B-A3B` NVFP4 (thinking ON with per-example thinking budget / `max_tokens` cap, ~45.6 GB), `Bolt-E4B-BF16` (`enable_thinking=True` with per-example budget, ~16 GB), and `Decision-8B-NVFP4` (~7.09 GB) resident (~69 GB weights, ~27 GB KV cache), label all ~4,000 synthetic prompts and score the 12-way action-tag probabilities (same request shape as `evals/nemotron_decision.py`; Decision sees only the prompt, never either teacher's output or `routeIntent`) -> strip and **discard all reasoning traces** (keep only the final action and arguments) -> write raw JSONLs -> free GPU before training.
-  2. **Step 3 (Deterministic merge & guard, CPU):** Run Hermit's `routeIntent` + two-teacher / Decision-8B agreement rule (§3.2) + skill-schema validation + `extractWhen` / normalizers + n-gram overlap guard -> write final SFT train/val JSONL files.
-  3. **Step 4+ (Student LoRA training & eval, Molab GPU subprocess):** Load `qvac/BotPsy-0.8B` in BF16 (~5.0–6.5 GB VRAM) -> train LoRA adapters and run the ablation matrix.
+- **Muse Ember 1.1:** Meta's Model API terms (section 10.1(ix)) forbid using outputs to train competing models -> evaluation only, never training data.
+- **Bolt 74B-A9B:** ~150 GB in BF16 (does not fit in 96 GB VRAM), and its 24 GB 2-bit build has no published tool-calling scores.
+- **`Qwen/Qwen3.5-35B-A3B`:** Replaced by `Qwen4-35B-A3B` NVFP4 + `Bolt-E4B-BF16` two-teacher ensemble.
 
 ---
 
-## 3. Phase 2: Experimental Plan
+## 3. Synthetic Data, Class Mix, Dedup, and Anti-Contamination
 
-### 3.1 Testable Hypotheses
+### 3.1 Fixed 4,000-Prompt Budget and Rebalanced Class Mix (Tip 46)
 
-| ID | Hypothesis | Quantitative Pass Criterion (mean over 3 seeds on `blind100`) |
-| --- | --- | --- |
-| **H1 (Label Source & Router Ceiling)** | Comparing label sources (`routeIntent`-only vs `teacher`-only vs `hybrid + Nemotron Decision tag filter`), a LoRA recovers most of the router gap without `--router`, and teacher / tag-filtered hybrid labels exceed the `routeIntent`-only ceiling on ambiguous or out-of-pattern prompts. | (a) Best LoRA (`no router, with normalize`) recovers **≥ 70%** of the `blind100` gap between Base (`no router, with normalize`) and Base (`with router, with normalize`) and reaches **≥ 85% `choice_accuracy`** without `--router`. (b) `hybrid` (or `teacher`-only) LoRA beats `routeIntent`-only LoRA on `blind100` `choice_accuracy` by **≥ 2 percentage points** (with fewer `routeIntent` false-narrowing errors). |
-| **H2 (Argument Formatting)** | Training on tag-filtered teacher/hybrid tool calls (with non-temporal args validated against the skill schemas and cleaned by Hermit's normalizers) teaches clean argument formatting (`remember.fact`, `reply_message.text`, `read_messages.contact`, valid Qwen3.5 XML schema) so raw args match without non-temporal normalizers. | On non-temporal families (`memory`, `messaging`, `ask`, `chat`, `decline`), the winning LoRA (`no router, no normalize`) stays within **≤ 3 percentage points** of the same LoRA (`no router, with normalize`). |
-| **H3 (Relative Dates Stay in Code)** | Even after LoRA training with varied synthetic clocks and deterministically resolved training targets, relative-date resolution (`remind.at`, `calendar_add.start/end`, `calendar_read.from/to`) still degrades significantly when `extractWhen` is turned off. | On the `time` and `calendar` families of `blind100`, removing `--normalize` drops LoRA full accuracy by **≥ 10 percentage points**, confirming that deterministic time resolution must remain in code. |
-| **H4 (Two-Teacher + Decision Filter Value)** | Combining two teachers (`Qwen4-35B-A3B` + `Bolt-E4B`) with the Decision-8B tag filter (`p_T ≥ 0.50` on agreement; `p ≥ 0.65` tie-break on disagreement) raises label quality without starving the dataset or the student. | (a) CPU-only, on the ~300 synthetic validation prompts that have template ground truth: kept-label tag accuracy is **≥ 98%** and **≥ 1 point above** unfiltered single-teacher labels, with **≥ 70% retention** overall, **≥ 50% retention** per class (`respond`, `ask_user`, each skill), and per-class teacher disagreement rates logged. (b) Downstream: A3 (filtered two-teacher hybrid) is **≥ 1 point above** A2 (unfiltered single teacher) on `blind100` `choice_accuracy`, or within **0.5 point** of it with equal-or-better `respond`/`ask_user` family accuracy while training on fewer examples. |
+Per **Tip 46** of `DojoCodingLabs/hermit` `docs/research/harness-sota-parity.md` (*"Keep 20% to 40% general chat in the mix, and track IF-style and chat probes next to the 430 cases. Evidence: Qwen3-8B IF-eval 85% to 45% after narrow training"*) and Hammer / When2Call findings on abstention collapse, **general chat is raised to 25.0% (1,000 raw prompts)** inside the fixed **4,000-prompt** budget.
 
-### 3.2 Synthetic Training Data, Consensus Labeling, and Anti-Contamination Guard
+Assuming the expected ~25% overall filter drop (~3,000 kept -> ~2,700 train + ~300 val, 90/10 stratified split) and checking against the 50% per-class retention guardrail floor:
 
-1. **Prompt pool (4,000 raw synthetic bilingual `es`/`en` prompts -> ~2,800–3,200 kept train + 300 val after disagreement filtering):**
-   - Generated from domain templates covering all 10 `firstWinSkills` + plain chat + out-of-scope declines + underspecified `ask_user` prompts, with phrasing diversity (`voseo`, `tuteo`, casual English) and **randomized clocks** (never fixed to `2026-11-11`).
-   - Target class balance after filtering: **~65–70%** positive tool calls across the 10 skills, **~20%** `respond` (chat + declines), **~10–15%** `ask_user`.
-2. **Two-teacher agreement and Decision-8B tie-breaking rule (fixed a priori):**
-   Let `T_A` be the final action tag from Teacher A (`Qwen4-35B-A3B` NVFP4, thinking ON with a per-example thinking budget; FP8 fallback), `T_B` the final action tag from Teacher B (`nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`, `enable_thinking=True` with a per-example budget), and `p(x)` the probability `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` assigns to action `x` in its 12-way probability vector (classified from the prompt alone, independently of both teachers and `routeIntent`). **Reasoning traces from both teachers are discarded**; only the final action and arguments are kept as SFT targets (formatted with empty `<think>\n\n</think>` blocks for the student, §2.4).
-   - **Step 0 (sanity check & NVFP4-vs-FP8 sample check, before full labeling):** (a) Run `evals/nemotron_decision.py --set all` once, unchanged (with the NVFP4 model on Blackwell), to record Decision 8B's choice accuracy on the 140 frozen cases (report-only; thresholds are never tuned on `core40`/`blind100`). Because Molab is confirmed Blackwell, Decision 8B runs in NVIDIA's published **NVFP4** precision (~7.09 GB). (b) Compare `Qwen4-35B-A3B` **NVFP4** vs **FP8** (with thinking ON and the planned per-example thinking budget) on a small sample (50–100 synthetic prompts) to verify NVFP4 tag/schema fidelity and measure tokens/prompt before running the 4,000-prompt pass (falling back to FP8 if NVFP4 degrades).
-   - **Case 1 — Teachers agree (`T_A == T_B = T`):** keep the example when Decision gives **`p(T) ≥ 0.50`**; otherwise drop it. (Because the 12 probabilities sum to 1, `p(T) ≥ 0.50` implies `T` is also Decision's top choice with majority mass.) When keeping an agreed example, prefer Teacher A's arguments if they pass schema validation, falling back to Teacher B's if Teacher A's fail schema validation.
-   - **Case 2 — Teachers disagree (`T_A ≠ T_B`):** keep the teacher whose action Decision scores at **`p ≥ 0.65` AND strictly higher than the other** (`p(T_A) ≥ 0.65 and p(T_A) > p(T_B)` -> keep Teacher A; `p(T_B) ≥ 0.65 and p(T_B) > p(T_A)` -> keep Teacher B). Otherwise **drop** the example (quarantined into a diagnostic log with both teacher outputs and the full 12-way probability vector). **Log the disagreement rate for each class.**
-   - **Why 0.50 / 0.65 and validation sweep:** with 12 options a uniform guess is ~0.08, so `0.50` requires majority mass on agreement and `0.65` requires strong classifier conviction to override a teacher disagreement. The agreement threshold is re-swept on CPU at **0.35 / 0.50 / 0.65** using the stored probability vectors on the synthetic validation prompts with template ground truth only (H4a); `0.50` (agree) / `0.65` (tie-break) stay the defaults unless the synthetic validation sweep shows a clear problem.
-   - **Strict tags:** for training labels, `respond` vs `ask_user` counts as a disagreement, even though Hermit's *scoring* choice rule also accepts `ask_user` where `respond` is expected. Training labels should teach the sharper behavior.
-   - **Drop-rate guardrails:** expected overall drop is ~20–30% (4,000 raw -> ~2,800–3,200 train + 300 val). Per-class retention and per-class teacher disagreement rate are reported. If any class keeps < 50% or the overall drop exceeds 35%, **do not lower the threshold silently**: generate more prompts for the starved class (class balance targets above must hold after filtering) and report the drop rate.
-   - **Action-to-tag mapping (checked against the repo):** the Decision model's 12 actions are exactly Hermit's choice tags, with no translation layer: the 10 skills in `evals/data/skills_menu.json` (`remember`, `recall`, `forget`, `remind`, `reminders_list`, `reminder_cancel`, `calendar_read`, `calendar_add`, `read_messages`, `reply_message`) plus `respond` (plain chat or decline) and `ask_user` (clarification). Its criteria text comes from the same menu descriptions and the script asserts exactly 12 criteria. `routeIntent`'s `out_of_scope` maps to `respond`. Any tag the Decision model cannot score is **dropped, never auto-kept**.
-   - **Arguments (schema + normalizers + `extractWhen`):** Decision 8B generates no arguments. Non-temporal arguments from the selected teacher are (a) validated against the selected skill's argument schema (required fields present, correct types, no extra keys; a failure drops the example) and (b) cleaned by Hermit's normalizers. All temporal arguments (`remind.at`, `calendar_add.start/end`, `calendar_read.from/to`) are *always* overwritten deterministically by `extractWhen` / Hermit's normalizers against the example's synthetic clock—never trusted from either teacher or the classifier.
-3. **Three label sources built from the same 4,000-prompt pool (for H1):**
-   - **`routeIntent`-only:** Hermit's `routeIntent` picks the skill (or `out_of_scope` -> `respond`); slot values come from templates + Hermit normalizers. Prompts where `routeIntent` does not narrow/force use template ground truth.
-   - **`teacher`-only:** Teacher A (`Qwen4-35B-A3B` NVFP4, thinking ON; reasoning traces discarded) predicts the choice and arguments; arguments pass through schema validation and Hermit's normalizers (`extractWhen` for dates).
-   - **`hybrid` (primary candidate — router + two teachers + Decision-8B filter):**
-     - Apply the two-teacher + Decision-8B rule above (`T_A == T_B` with `p_T ≥ 0.50`, or `T_A ≠ T_B` with winning `p ≥ 0.65` and strictly higher).
-     - Where `routeIntent` acts (narrows/forces a skill or flags `out_of_scope`): additionally require the winning teacher choice to agree with `routeIntent` (`out_of_scope` requires `respond`).
-     - **Drop all failures** (any `routeIntent` mismatch, Decision-8B rejection, or non-temporal argument schema failure).
-     - Resolve all temporal args via `extractWhen` / Hermit normalizers, clean non-temporal args via Hermit normalizers, and format into native Qwen3.5 XML `<tool_call>` targets with empty `<think>\n\n</think>`.
-4. **Strict anti-contamination rules (hard failure in data-gen and CI):**
-   - **Never** use `evals/data/core40.json` or `evals/data/blind100.json` as seeds, templates, few-shot examples, or teacher/Decision-model prompts.
-   - Run an automated **n-gram overlap guard** against all 140 prompts in `core40.json` + `blind100.json` after Unicode NFKD folding, lowercasing, and punctuation stripping:
+| Action / Subclass | Raw Prompts | % of 4,000 | Expected Kept (~75%) | Expected Train (90%) | 50% Guardrail Floor (Kept) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **`respond` — General chat (bilingual Q&A, chit-chat)** | **1,000** | **25.0%** | ~750 | ~675 | 500 |
+| **`respond` — Out-of-scope refusals** (calls, purchases, payments, bookings, weather) | 200 | 5.0% | ~150 | ~135 | 100 |
+| **`respond` — Structured long answers** (Q155: recipes, lists, step-by-step) | 100 | 2.5% | ~75 | ~68 | 50 |
+| **`respond` — Bot role declines** (`roleLines` short out-of-role refusals) | 100 | 2.5% | ~75 | ~67 | 50 |
+| *Subtotal `respond`* | ***1,400*** | ***35.0%*** | *~1,050* | *~945* | *700* |
+| **`ask_user`** (underspecified / missing-slot requests) | **400** | **10.0%** | ~300 | ~270 | 200 |
+| `remind` | 260 | 6.5% | ~195 | ~176 | 130 |
+| `calendar_add` | 240 | 6.0% | ~180 | ~162 | 120 |
+| `reply_message` | 240 | 6.0% | ~180 | ~162 | 120 |
+| `calendar_read` | 220 | 5.5% | ~165 | ~149 | 110 |
+| `remember` | 220 | 5.5% | ~165 | ~149 | 110 |
+| `recall` | 220 | 5.5% | ~165 | ~149 | 110 |
+| `read_messages` | 220 | 5.5% | ~165 | ~149 | 110 |
+| `forget` | 200 | 5.0% | ~150 | ~135 | 100 |
+| `reminder_cancel` | 200 | 5.0% | ~150 | ~135 | 100 |
+| `reminders_list` | 180 | 4.5% | ~135 | ~122 | 90 |
+| *Subtotal 10 positive tool skills* | ***2,200*** | ***55.0%*** | *~1,650* | *~1,485* | *1,100* |
+| **Total** | **4,000** | **100.0%** | **~3,000** | **~2,700** | **2,000** |
+
+**Honest check on per-skill thinness:**
+Raising general chat to 25% trims positive tool prompts from ~2,600–2,800 down to **2,200 raw (~135–195 kept per skill; ~122–176 train per skill, or ~60–90 per language)**.
+- For simple zero-/single-argument skills (`reminders_list`, `forget`, `recall`, `remember`), ~120–150 train examples is adequate for an `r=16` LoRA on `BotPsy-0.8B` (which is already tool-calling fine-tuned).
+- For **multi-argument or high-variance skills (`calendar_add`, `reply_message`, `remind`)**, ~160–175 train examples (~80–88 per language) is **on the thin side**—and if a class hits the 50% retention floor (~120 kept / ~108 train), it will be tight.
+- **Mitigation:** Keep the 4,000 base fixed for this feasibility run, enforce the ≥ 50% per-class retention guardrail strictly, and if any individual skill falls below 50% retention during Step 3, **top up prompts for that starved skill only** rather than lowering the Decision threshold.
+
+### 3.2 Prompt Generation Method
+
+- **Blueprint + template synthesis:** Generate bilingual (`50% es-419`, `50% en`) prompts from domain blueprints covering all 10 `firstWinSkills` + the 4 `respond` subclasses + `ask_user`.
+- **Linguistic diversity:** Native Latin American Spanish generation (MX, CO, AR, CR, CL phrasing, *voseo* + *tuteo*, casual English, mild code-switching) rather than literal English-to-Spanish translation (per Tip 42).
+- **Randomized clocks:** Every prompt receives a randomly sampled synthetic local clock (`now`, weekday, time zone) across all 12 months and days of the week—**never** pinned to the eval clock `2026-11-11`.
+- **Template ground truth:** ~300 prompts held out as synthetic validation carry clean blueprint ground-truth action tags for H4a and the `0.35 / 0.50 / 0.65` CPU threshold sweep.
+
+### 3.3 Internal Deduplication and Anti-Contamination Guard (Hard Failure in CI)
+
+1. **Internal deduplication (within the 4,000 prompts):**
+   - Unicode NFKD folding, lowercasing, and punctuation stripping.
+   - Drop exact normalized duplicates and near-duplicates with token Jaccard similarity **≥ 0.75** before labeling, regenerating replacements to maintain the 4,000 raw count.
+2. **Strict holdout isolation (against the 140 frozen eval cases):**
+   - **Never** use `evals/data/core40.json` or `evals/data/blind100.json` as seeds, templates, few-shot examples, or teacher/classifier prompts.
+   - Automated n-gram overlap guard against all 140 prompts in `core40.json` + `blind100.json`:
      - Fail on any exact normalized match.
      - Fail on any shared **character 15-gram**, **word 4-gram** (excluding short boilerplate), or token Jaccard similarity **≥ 0.50**.
-   - Log maximum observed similarity and reject/regenerate colliding samples before writing the dataset.
+   - Log maximum observed similarity in the dataset audit file and reject/regenerate colliding samples before writing final JSONL/Parquet outputs.
 
-### 3.3 Ablation Matrix
+---
 
-Two-stage evaluation on the full 140-case benchmark (`core40` + `blind100`), **3 seeds (`7, 42, 123`)** per condition, reporting **mean ± std (and min–max spread)** for `choice_accuracy`, `full_accuracy`, per-family accuracy, tag-filter drop rate (overall and per class), and truncation rates (`think_truncated`, `tool_call_truncated`):
+## 4. End-to-End Pipeline (Steps 0–5)
 
-**Stage A — Label-source comparison (tests H1, 3 seeds each, `no router, with normalize`):**
+### Step 0 — Pre-Flight Calibration, NVFP4 vs FP8 Check, and Small-Batch Timing
 
-| # | Model / Label Source | `--router` | `--normalize` | Purpose |
-| --- | --- | :---: | :---: | --- |
-| A1 | LoRA (`routeIntent`-only labels) | off | on | Measures ceiling of distilling rules alone |
-| A2 | LoRA (`teacher`-only: `Qwen4-35B-A3B` NVFP4 local) | off | on | Measures pure single-teacher distillation |
-| A3 | LoRA (`hybrid`: `routeIntent` + `Qwen4-35B-A3B` + `Bolt-E4B` + Decision 8B filter, `0.50` / `0.65`) | off | on | Primary candidate; A3 vs A2 isolates the value of the two-teacher + Decision filter (H4b) |
+Run **before** launching the 4,000-prompt pass:
+1. **Decision-8B calibration (mandatory on EVERY precision path — NVFP4 and any BF16 fallback):**
+   - Run `evals/nemotron_decision.py --set all` once, unchanged, on the 140 frozen cases (report-only; thresholds are never tuned on `core40`/`blind100`).
+   - Run a **calibration check on a few hundred (200–300) hand-labelled synthetic examples** balanced across all 12 classes (reliability / accuracy at `0.35 / 0.50 / 0.65`, ECE, and per-class recall) to confirm that `0.50` (agreement) and `0.65` (tie-break) behave as expected on our NVFP4 Blackwell runtime (and likewise if BF16 fallback is ever used).
+2. **`Qwen4-35B-A3B` NVFP4 vs FP8 quality check (50–100 prompts):**
+   - Because **no published quality scores exist for `Qwen4` in NVFP4** (CARouter's BFCL 78.8 / IFEval 79.8 are for FP8 with unstated settings), compare NVFP4 (vLLM + MTP-3) vs FP8 (vLLM) on 50–100 synthetic prompts with thinking ON.
+   - Check action-tag agreement, XML/JSON schema validity rate, and tokens/prompt. Proceed with NVFP4 if quality matches FP8 within noise; otherwise switch to FP8 (~60.2 GB, sequential unloading).
+3. **Small-batch timing & thinking-budget calibration (50–100 prompts):**
+   - Verify co-resident VRAM split (~69 GB weights + ~27 GB KV cache) with `Qwen4` NVFP4 (vLLM) + `Bolt-E4B` BF16 (vLLM or `transformers` fallback) + `Decision-8B` NVFP4 (`transformers`).
+   - Measure actual tokens/prompt and wall time per 50 prompts for both teachers with thinking ON, and lock a strict **per-example thinking budget / `max_tokens` cap** (e.g., 256–512 thinking tokens + bounded reply) so `Qwen4` cannot ramble or truncate before the tool call.
 
-**Stage B — Full 2×2×2 matrix for Base vs winning LoRA from Stage A (tests H1–H4, 3 seeds each):**
+### Steps 1–2 — Co-Resident Teacher Generation and Action-Tag Classification
 
-| # | Model | `--router` | `--normalize` | Purpose |
-| --- | --- | :---: | :---: | --- |
-| B1 | Base `qvac/BotPsy-0.8B` | off | off | Raw baseline (known: 36/40, 66/100 at seed 7) |
-| B2 | Base `qvac/BotPsy-0.8B` | off | on | Isolates normalizer contribution on base |
-| B3 | Base `qvac/BotPsy-0.8B` | on | off | Isolates router contribution on base |
-| B4 | Base `qvac/BotPsy-0.8B` | on | on | Full Hermit harness reference (known: 38/40, 89/100 at seed 7) |
-| B5 | **Winning LoRA** | off | off | Standalone LoRA (tests H2 + H3) |
-| B6 | **Winning LoRA** | off | on | Reused from Stage A (tests H1 + H3) |
-| B7 | **Winning LoRA** | on | off | Tests whether router still adds value over LoRA |
-| B8 | **Winning LoRA** | on | on | Upper bound: LoRA + full Hermit harness |
+With all three models loaded on the 96 GB Blackwell GPU (~69 GB weights, ~27 GB KV cache headroom):
+- **Step 1a (Teacher A):** Run `Qwen4-35B-A3B` NVFP4 via **vLLM (+ MTP-3)** with **thinking ON** and the Step 0 per-example thinking budget on all 4,000 raw prompts. **Strip and discard all reasoning traces**; save only the final action tag and raw arguments to Teacher A JSONL.
+- **Step 1b (Teacher B):** Run `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` locally on Molab with **`enable_thinking=True`** and the Step 0 per-example budget on the same 4,000 prompts. **Strip and discard all reasoning traces**; save only the final action tag and raw arguments to Teacher B JSONL.
+- **Step 2 (Classifier):** Run `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` (`transformers` `decision` pipeline, exact request shape of `evals/nemotron_decision.py`: user message, language, synthetic clock line, all 12 action criteria) on the same 4,000 prompts. It sees only the prompt, never either teacher's output or `routeIntent`. Save top choice + full 12-way probability vector to JSONL.
+- Unload all three labeling models and free GPU memory completely.
 
-Optional secondary check (1 seed): Winning LoRA (`off / on`) with `--no-thinking` to quantify latency vs accuracy without thinking.
+### Step 3 — Deterministic Agreement Filter, Schema Validation, Normalizers, and Label Sets (CPU)
 
-### 3.4 Recommended Training Hyperparameters
+Let `T_A` be Teacher A's final action tag, `T_B` Teacher B's final action tag, and `p(x)` Decision-8B's probability for action `x` in its 12-way vector.
+
+**Two-teacher + Decision-8B agreement rule (fixed a priori):**
+- **Case 1 — Teachers agree (`T_A == T_B = T`):** Keep when Decision gives **`p(T) ≥ 0.50`**; otherwise drop. (With 12 classes summing to 1, `p(T) ≥ 0.50` guarantees `T` is Decision's top choice with majority mass.) Prefer Teacher A's arguments if they pass schema validation, falling back to Teacher B's if Teacher A's fail.
+- **Case 2 — Teachers disagree (`T_A ≠ T_B`):** Keep the teacher whose action Decision scores **`p ≥ 0.65` AND strictly higher than the other** (`p(T_A) ≥ 0.65 and p(T_A) > p(T_B)` -> keep A; `p(T_B) ≥ 0.65 and p(T_B) > p(T_A)` -> keep B). Otherwise **drop** and quarantine with both teacher outputs, full 12-way probabilities, and `drop_reason`. **Log per-class disagreement rate.**
+- **Validation sweep (synthetic val only):** Re-sweep the agreement threshold at **`0.35 / 0.50 / 0.65`** on CPU using the stored probability vectors on the ~300 synthetic validation prompts with blueprint ground truth (H4a). Never tune on `core40`/`blind100`.
+- **Strict tags & mapping:** `respond` vs `ask_user` counts as a disagreement in training labels. Decision's 12 criteria map 1:1 to `evals/data/skills_menu.json` (10 skills + `respond` + `ask_user`); `routeIntent`'s `out_of_scope` maps to `respond`; any unscorable tag is **dropped, never auto-kept**.
+- **Drop-rate guardrails:** Expected overall drop ~20–30%. If any class keeps **< 50%** or overall drop exceeds **35%**, **do not silently lower thresholds**—report the drop rate and top up prompts for starved classes.
+- **Arguments & deterministic time:** Non-temporal args are validated against `codeArguments` (required fields, types, `additionalProperties: false`; failure drops the example) and cleaned by Hermit's normalizers. All temporal args (`remind.at`, `calendar_add.start/end`, `calendar_read.from/to`) are **always overwritten deterministically by `extractWhen` / Hermit normalizers** against each prompt's synthetic clock—never trusted from either teacher or the classifier.
+
+**Three label sets built from the same 4,000-prompt pool (for H1):**
+1. **`routeIntent`-only (A1):** `routeIntent` picks the skill (`out_of_scope` -> `respond`); slots from templates + normalizers; unrouted prompts use blueprint ground truth.
+2. **`teacher`-only (A2):** Teacher A (`Qwen4-35B-A3B` NVFP4, thinking ON, traces discarded) + schema validation + normalizers (`extractWhen`).
+3. **`hybrid` (A3, primary candidate):** Two-teacher + Decision-8B rule above; where `routeIntent` acts (narrows/forces or `out_of_scope`), additionally require the winning teacher to agree with `routeIntent`. Drop all failures.
+
+### Step 4 — Student LoRA Training (`qvac/BotPsy-0.8B`, Molab GPU Subprocess)
+
+- **Small-batch timing first:** Time 10–20 optimizer steps on a small batch to confirm throughput and peak VRAM before launching all 9 Stage A runs (3 label sources × 3 seeds).
+- Train BF16 LoRA adapters (`§5`) and select the best checkpoint per run by synthetic validation loss/accuracy.
+
+### Step 5 — Ablation Evaluation (`evals/baseline.py --adapter`, Molab GPU Subprocess)
+
+- **Small-batch timing first:** Time 10–20 eval cases to measure exact per-run wall time before launching the full matrix.
+- Run Stage A (9 runs) -> pick winning label source -> run Stage B (21 remaining runs) across seeds `7, 42, 123` (`§7.2`).
+
+### Recommended Two-Session Split
+
+To keep each Molab session clean, resumable, and well-bounded:
+- **Session 1 (Labeling & Verification — Steps 0–3):** Run Step 0 checks, generate all 4,000 labels + Decision probabilities, run Step 3 merge/guardrails, verify H4a, and upload the raw/filtered dataset to the private HF dataset repo (and persist to disk). One-time cost.
+- **Session 2 (Training & Ablation Eval — Steps 4–5):** Pull the frozen filtered dataset, run small-batch timing, execute Stage A + Stage B, verify H1–H4, and upload adapters + eval reports to private HF repos.
+
+---
+
+## 5. Architecture, Chat Template, and LoRA Configuration
+
+### 5.1 Key Research Foundations (Phase 1)
+
+- **BF16 LoRA over QLoRA for 0.8B:** `BotPsy-0.8B` is only ~1.6 GB in BF16; 4-bit QLoRA saves negligible VRAM, slows matmuls, and adds quantization noise disproportionate at sub-1B scale.
+- **Hybrid 3:1 target modules (`Qwen3_5ForConditionalGeneration`):** 18 of 24 text layers are `linear_attn` (Gated DeltaNet) and only 6 are `self_attn`. Attention-only LoRA misses 75% of sequence-mixing layers and 100% of MLPs; we target all substantive text linear layers (excluding the vision encoder and tiny 32-dim scalar gate projections `in_proj_a`/`in_proj_b`).
+- **Temporal math stays in code:** Small and large LLMs alike fail on calendar arithmetic and DST offsets (`Code-Temporal`, `nl2time`, `ZhToolLocale`); `extractWhen` remains the source of truth for ISO timestamps.
+- **Cross-format SFT (empty think blocks, thinking ON at inference):** Training on clean target actions with empty `<think>\n\n</think>` blocks while keeping thinking enabled at inference with a hard 256-token budget avoids wasting reasoning tokens without needing synthetic CoT traces.
+
+### 5.2 Exact LoRA Hyperparameters
 
 | Parameter | Value | Rationale |
 | --- | --- | --- |
-| Base model | `qvac/BotPsy-0.8B` (`torch.bfloat16`) | Exact match to eval weights; no 4-bit quantization loss |
-| Adapter method | PEFT LoRA (`r=16`, `lora_alpha=32`, `lora_dropout=0.05`) | Balanced capacity for ~3k examples without overfitting |
-| Target modules | `q_proj, k_proj, v_proj, o_proj, in_proj_qkv, in_proj_z, out_proj, gate_proj, up_proj, down_proj` (text backbone only) | Covers all 6 full-attn layers, all 18 Gated DeltaNet layers, and all 24 MLPs |
-| Loss masking | Assistant completion tokens only (mask system/tools/user prompt) | Prevents wasting capacity memorizing the static menu + 10 tool schemas |
-| Optimizer & schedule | `adamw_torch_fused` (or `adamw_8bit`), cosine LR `2e-4`, warmup `5%`, weight decay `0.01` | Standard stable SFT recipe for sub-1B LoRA |
-| Batch & epochs | Effective batch size 16 (`per_device=4`, `grad_accum=4`), 3 epochs (~560 steps for 3,000 examples) | Select best checkpoint by validation loss/accuracy |
+| Base model | `qvac/BotPsy-0.8B` (`torch.bfloat16`) | Exact match to eval weights; no 4-bit loss |
+| Adapter method | PEFT LoRA (`r=16`, `lora_alpha=32`, `lora_dropout=0.05`) | Balanced capacity for ~2.7k train examples; `r=32, alpha=64` as single capacity check only if underfitting |
+| Target modules (text backbone only, excluding vision encoder) | `q_proj, k_proj, v_proj, o_proj, in_proj_qkv, in_proj_z, out_proj, gate_proj, up_proj, down_proj` | Covers all 6 `self_attn`, 18 `linear_attn` (DeltaNet), and 24 `mlp` layers; skips 32-dim `in_proj_a`/`in_proj_b` |
+| Loss masking | Assistant completion tokens only (system, tools, user masked to `-100`) | Prevents memorizing the static menu and 10 schemas |
+| Optimizer & schedule | `adamw_torch_fused` (or `adamw_8bit`), cosine LR `2e-4`, warmup `5%`, weight decay `0.01` | Stable sub-1B SFT recipe |
+| Batch & epochs | Effective batch size 16 (`per_device=4`, `grad_accum=4`), 3 epochs (~500–560 steps) | Select best checkpoint by synthetic val loss/accuracy |
 | Max sequence length | `1536` tokens (`gradient_checkpointing=True`, `use_reentrant=False`) | Menu + 10 tools + prompt + response fits under ~1,100 tokens |
-| Seeds | 3 seeds (`7`, `42`, `123`) | Captures variance and reports mean + spread |
+| Seeds | `7`, `42`, `123` (3 seeds per arm) | Reports mean ± std and min–max spread |
 
-### 3.5 Compute, VRAM, and Runtime Budget (Molab 96 GB Blackwell)
+### 5.3 Chat Template and Target Format
 
-With the Molab GPU confirmed as **96 GB Blackwell**, all three labeling models fit in memory **simultaneously**:
-`Qwen4-35B-A3B` NVFP4 (**~45.6 GB**) + `Bolt-E4B` BF16 (**~16 GB**) + `Decision-8B` NVFP4 (**~7.09 GB**) = **~69 GB** total weights, leaving **~27 GB** for KV cache and batched activations. No sequential-only unloading is required during labeling (unload before Step 4/5 LoRA training; only fall back to sequential unloading if we switch `Qwen4` to the **FP8 ~60.2 GB** fallback).
+- **System + tools:** Exact `menu` system prompt and native Qwen3.5 tool block used by `evals/baseline.py --mode hermit_skills` (matching `DojoCodingLabs/hermit@3b88b52`).
+- **Assistant SFT target format (empty think block, reasoning traces discarded):**
+  - Tool call:
+    ```xml
+    <think>
 
-- **Step 0 — NVFP4 vs FP8 quality & timing check (50–100 prompts) + Decision sanity run:**
-  - Compare `Qwen4-35B-A3B` NVFP4 vs FP8 (with thinking ON) on 50–100 synthetic prompts, calibrate the per-example thinking budget / `max_tokens` cap, and time both teachers on the small batch (**~8–15 min**), plus `evals/nemotron_decision.py --set all` on the 140 frozen cases (**~1 min**, report only).
-- **Step 1a — Teacher A bulk labeling (`Qwen4-35B-A3B` NVFP4, thinking ON, Molab 96 GB Blackwell):**
-  - Weights: **~45.6 GB** in NVFP4 (**~60.2 GB** in FP8 fallback; BF16 ~113.6 GB does not fit).
-  - Runtime: **~45–120 min** in NVFP4 for 4,000 prompts with thinking ON (heavily dependent on the per-example thinking budget and batching, since `Qwen4` is very token-hungry; FP8 fallback would be slower) — **estimate only, to be timed on the Step 0 small batch before running the full 4,000**. Reasoning traces are stripped and discarded; only final action + arguments are saved.
-- **Step 1b — Teacher B bulk labeling (`nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`, `enable_thinking=True`, co-resident):**
-  - Weights: **~16 GB** in BF16.
-  - Runtime: **~20–45 min** for 4,000 prompts with `enable_thinking=True` and a per-example thinking budget — **estimate only, to be timed on the Step 0 small batch before running the full 4,000**. Reasoning traces are discarded.
-- **Step 2 — Action-tag classification (`nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4`, co-resident, one forward pass per prompt):**
-  - Weights: **~7.09 GB** in NVFP4 (matches NVIDIA's published precision; no BF16 calibration detour needed).
-  - Runtime: **~2–5 min** for 4,000 prompts (batched forward passes; estimate). Writes the 12-way probabilities to JSONL; free labeling models from GPU after Steps 1–2 finish.
-- **Step 3 — Deterministic merge, schema validation, agreement filter & overlap guard (CPU):** **< 1 min**.
-- **Step 4 — Student LoRA training (`qvac/BotPsy-0.8B`, BF16 LoRA, `r=16`):**
-  - Peak VRAM: **~5.0–6.5 GB** (1.6 GB frozen BF16 weights + 0.3 GB LoRA/AdamW + 3.0–4.5 GB activations with gradient checkpointing).
-  - Runtime: **~1.5–2.5 min per run** on RTX PRO 6000 -> 3 label sources × 3 seeds = 9 runs ≈ **~15–22 min**.
-- **Step 5 — Ablation evaluation (`evals/baseline.py`, 140 cases per run):**
-  - Stage A (9 runs) + Stage B (21 remaining runs) = **30 eval runs × ~3 min ≈ ~90 min** on RTX PRO 6000.
-- **Honest total end-to-end budget on Molab 96 GB Blackwell:**
-  - **This clearly exceeds 2 hours in a single pass:** **~3.0–5.0 hours** end-to-end with thinking ON for both teachers (Step 0 9–16 + Step 1a 45–120 + Step 1b 20–45 + Step 2 2–5 + Step 3 <1 + Step 4 15–22 + Step 5 ~90 ≈ **181–298 min**, plus ~10 min for initial model downloads/loads -> **~3.2–5.1 h** wall time). It still fits within Molab's 12-hour session limit, but will **not** fit inside ~2 hours without trimming or splitting.
-  - **Options to control or trim runtime:**
-    1. **Per-example thinking budget:** cap thinking tokens tightly (e.g., low reasoning / 256–512 thinking tokens + bounded reply) on both `Qwen4` and `Bolt-E4B`, tuned on the Step 0 small batch (keeps Step 1a+1b toward the lower ~65–90 min end).
-    2. **Reuse existing Base runs (B1, B4 at seed 7)** and run 1 seed instead of 3 on frozen Base B2/B3 (saves ~15–20 min).
-    3. **Fewer seeds on dominated arms** — run 1 seed across A1/A2/A3 first and commit 3 seeds only to the top two finalists (saves ~15–20 min).
-    4. **Split labeling (Steps 0–3) from training/eval (Steps 4–5)** by saving the raw JSONLs to disk: teacher generation is a one-time pass (~1.3–3.0 h depending on thinking budget), and subsequent training + eval sweeps run in **~1.5–1.9 h** (or ~1.2–1.5 h with options 2–3).
+    </think>
+    <tool_call>
+    <function=remind>
+    <parameter=text>
+    llamar a mamá
+    </parameter>
+    <parameter=at>
+    2026-04-12T21:00:00
+    </parameter>
+    </tool_call>
+    ```
+  - Plain answer (`respond`) or clarification question (`ask_user`):
+    ```xml
+    <think>
 
-### 3.6 Planned Phase 3 Deliverables (Not Yet Implemented)
+    </think>
+    ¿A qué hora quieres que te lo recuerde?
+    ```
+- **Inference setting (eval):** Thinking **ON**, two-phase 256-token think budget + 512-token reply, BotPsy sampling (`T=0.3`, `top_p=0.95`, `top_k=20`, `presence_penalty=1.5`), identical to `evals/baseline.py --mode hermit_skills`. Optional 1-seed `--no-thinking` check on the winning LoRA after Stage B.
 
-Once this plan is approved, Phase 3 will add:
-1. `training/data_gen.py` — synthetic bilingual prompt generator (4,000 prompts), local Blackwell labeling with Teacher A (`Qwen4-35B-A3B` NVFP4, FP8 fallback, thinking ON with per-example budget), Teacher B (`Bolt-E4B-BF16`, `enable_thinking=True`), and `NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` action-tag classification (same request shape as `evals/nemotron_decision.py`), reasoning-trace stripping (only final action + args kept), NVFP4-vs-FP8 sample check, `routeIntent` + `extractWhen` deterministic normalization, skill-schema validation, `0.50` / `0.65` two-teacher agreement & tie-break filter, per-class disagreement logging, and strict n-gram overlap guard against `core40.json` and `blind100.json`.
-2. `training/train_lora.py` — BF16 PEFT/TRL SFT trainer targeting `Qwen3_5ForConditionalGeneration` text layers.
-3. `evals/baseline.py` `--adapter` flag — loads a PEFT LoRA adapter on top of `--model` for apples-to-apples evaluation across the ablation matrix.
-4. `notebooks/lora_train.py` — Molab-runnable marimo notebook (passing `marimo check`) running Steps 1–5 in isolated subprocesses.
-5. Unit tests covering data generation, two-teacher agreement/tie-break filtering (including `0.50`/`0.65` edge cases and unscorable tags), schema validation, overlap guard rejection, and adapter loading.
+### 5.4 Reproducibility Manifest
 
-### 3.7 Risks and Mitigations (Two-Teacher + Action-Tag Filter)
+Every run writes a `manifest.json` (uploaded to HF, not committed to git) recording:
+- Exact HF repo IDs and commit SHAs for `qvac/BotPsy-0.8B`, `Qwen4-35B-A3B` (NVFP4 / FP8), `NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`, and `NVIDIA-Nemotron-3.5-Decision-8B-NVFP4`.
+- Exact package versions (`transformers`, `vllm`, `peft`, `trl`, `torch`, CUDA/driver) and GPU model string.
+- Upstream reference commit (`DojoCodingLabs/hermit@3b88b52`) and local `hermit-evals` git SHA.
+- RNG seeds (`7, 42, 123`), thinking-budget caps, and SHA-256 checksums of raw and filtered Parquet/JSONL dataset files.
+
+---
+
+## 6. Compute, VRAM, and Runtime Budget (Molab 96 GB Blackwell)
+
+> **Important:** All runtimes below—including teacher generation, Decision calibration, LoRA training, and ablation evaluation—are **unmeasured estimates**. Every stage begins with a **small-batch timing step** (50–100 prompts for labeling, 10–20 steps for LoRA training, 10–20 cases for eval) before committing to the full run.
+
+| Stage | Models Resident & Peak VRAM | Unmeasured Runtime Estimate | Small-Batch Timing Gate |
+| --- | --- | --- | --- |
+| **Step 0a — Decision-8B calibration (every precision path)** | `Decision-8B` NVFP4 (~7.09 GB; ~10 GB peak) | **~5–10 min** (140-case sanity run + 200–300 hand-labelled synthetic calibration examples; applies to NVFP4 and any BF16 fallback) | Required before Step 1 |
+| **Step 0b — Qwen4 NVFP4 vs FP8 check + teacher timing** | `Qwen4` NVFP4 (~45.6 GB) + `Bolt-E4B` BF16 (~16 GB) + `Decision-8B` NVFP4 (~7.09 GB) ≈ **~69 GB weights + ~27 GB KV cache** | **~8–15 min** (50–100 prompts comparing NVFP4 vs FP8 + timing both teachers with thinking ON) | Sets per-example thinking budget |
+| **Step 1a — Teacher A bulk labeling (`Qwen4-35B-A3B` NVFP4, vLLM + MTP-3, thinking ON)** | Co-resident (~69 GB weights, ~27 GB KV cache) | **~45–120 min** for 4,000 prompts (heavily dependent on thinking budget; FP8 fallback slower) | Extrapolated from Step 0b |
+| **Step 1b — Teacher B bulk labeling (`Bolt-E4B-BF16`, `enable_thinking=True`, local)** | Co-resident (~69 GB weights, ~27 GB KV cache) | **~20–45 min** for 4,000 prompts | Extrapolated from Step 0b |
+| **Step 2 — Action-tag classification (`Decision-8B-NVFP4`, local)** | Co-resident (~69 GB weights, ~27 GB KV cache) | **~2–5 min** for 4,000 prompts (single forward pass, no decoding) | Unload all 3 models after Step 2 |
+| **Step 3 — Merge, schema check, agreement filter & overlap guard** | CPU only (0 GB VRAM) | **< 1 min** | Hard CI/guardrail checks |
+| **Step 4 — Student LoRA training (`BotPsy-0.8B`, BF16 `r=16`, 9 runs)** | ~5.0–6.5 GB VRAM | **~15–25 min** (~1.5–2.5 min/run × 9 runs; **unmeasured estimate**) | Time 10–20 steps on small batch first |
+| **Step 5 — Ablation evaluation (`evals/baseline.py`, 30 runs × 140 cases)** | ~3–5 GB VRAM | **~90 min** (~3 min/run × 30 runs; **unmeasured estimate**) | Time 10–20 cases on small batch first |
+
+**Honest total end-to-end budget:**
+- **Clearly exceeds 2 hours in a single pass:** **~3.1–5.2 hours** wall time (~185–310 min compute + ~10 min initial model downloads/loads). This fits inside Molab's 12-hour session limit, but will **not** finish inside ~2 hours as one monolithic pass.
+- **How to control or trim runtime:**
+  1. **Use the two-session split (`§4`):** Session 1 (Steps 0–3, one-time labeling: ~1.3–3.2 h depending on thinking budget) + Session 2 (Steps 4–5, training + eval: ~1.8–2.0 h).
+  2. **Tight per-example thinking budget:** cap thinking tokens (e.g., low reasoning / 256–512 tokens) calibrated in Step 0b to keep Steps 1a+1b toward ~65–90 min.
+  3. **Reuse existing Base runs** (B1, B4 at seed 7) and run 1 seed on frozen Base B2/B3 (saves ~15–20 min).
+  4. **Prune dominated Stage A arms:** run 1 seed on A1/A2/A3 first and commit 3 seeds only to the top two finalists (saves ~15–20 min).
+
+---
+
+## 7. Verification, Hypotheses, Ablation Matrix, and Gates
+
+### 7.1 Testable Hypotheses (Mean Over 3 Seeds on `blind100`)
+
+| ID | Hypothesis | Quantitative Pass Criterion |
+| --- | --- | --- |
+| **H1 (Label Source & Router Ceiling)** | LoRA recovers most of the router gap without `--router`, and teacher / tag-filtered hybrid labels beat `routeIntent`-only on ambiguous or out-of-pattern prompts. | (a) Best LoRA (`no router, with normalize`) recovers **≥ 70%** of the `blind100` gap between Base (`off/on`) and Base (`on/on`) and reaches **≥ 85% `choice_accuracy`** without `--router`. (b) `hybrid` (or `teacher`-only) LoRA beats `routeIntent`-only LoRA by **≥ 2 percentage points** on `blind100` `choice_accuracy`. |
+| **H2 (Non-Temporal Argument Formatting)** | Tag-filtered teacher/hybrid labels teach clean argument formatting (`remember.fact`, `reply_message.text`, `read_messages.contact`, valid XML). | On non-temporal families (`memory`, `messaging`, `ask`, `chat`, `decline`), winning LoRA (`off/off`) stays within **≤ 3 percentage points** of the same LoRA (`off/on`). |
+| **H3 (Relative Dates Stay in Code)** | Relative-date resolution still degrades without `extractWhen` even after LoRA training with randomized synthetic clocks. | On `time` and `calendar` families of `blind100`, removing `--normalize` drops LoRA full accuracy by **≥ 10 percentage points**, confirming temporal math stays in code. |
+| **H4 (Two-Teacher + Decision Filter Value)** | Combining `Qwen4-35B-A3B` + `Bolt-E4B` with Decision-8B (`0.50` agree / `0.65` tie-break) improves label quality without starving classes. | (a) CPU-only on the ~300 synthetic val prompts with blueprint ground truth: kept-label tag accuracy **≥ 98%** and **≥ 1 pt above** unfiltered single-teacher, with **≥ 70% overall retention**, **≥ 50% per-class retention**, and per-class disagreement rates logged. (b) Downstream: A3 beats A2 on `blind100` `choice_accuracy` by **≥ 1 pt**, or is within **0.5 pt** with equal-or-better `respond`/`ask_user` accuracy on fewer examples. |
+
+### 7.2 Ablation Matrix (Seeds `7, 42, 123`)
+
+Report **mean ± std (and min–max spread)** for `choice_accuracy`, `full_accuracy`, per-family accuracy, general-chat/IF probe retention (Tip 46), tag-filter drop rates (overall & per class), and truncation rates (`think_truncated`, `tool_call_truncated`).
+
+**Stage A — Label-source comparison (H1, H4b; 3 seeds each, `--router` off, `--normalize` on):**
+
+| # | Model / Label Source | `--router` | `--normalize` | Purpose |
+| --- | --- | :---: | :---: | --- |
+| A1 | LoRA on `BotPsy-0.8B` (`routeIntent`-only labels) | off | on | Ceiling of distilling rules alone |
+| A2 | LoRA on `BotPsy-0.8B` (`teacher`-only: `Qwen4-35B-A3B` NVFP4) | off | on | Pure single-teacher distillation |
+| A3 | LoRA on `BotPsy-0.8B` (`hybrid`: `routeIntent` + `Qwen4` + `Bolt-E4B` + Decision-8B `0.50`/`0.65`) | off | on | Primary candidate; A3 vs A2 isolates two-teacher + Decision filter (H4b) |
+
+**Stage B — Full 2×2×2 matrix for Base vs winning LoRA from Stage A (H1–H3; 3 seeds each):**
+
+| # | Model | `--router` | `--normalize` | Purpose |
+| --- | --- | :---: | :---: | --- |
+| B1 | Base `qvac/BotPsy-0.8B` | off | off | Raw baseline (seed 7: 36/40, 66/100) |
+| B2 | Base `qvac/BotPsy-0.8B` | off | on | Isolates normalizer contribution on base |
+| B3 | Base `qvac/BotPsy-0.8B` | on | off | Isolates router contribution on base |
+| B4 | Base `qvac/BotPsy-0.8B` | on | on | Full Hermit harness reference (seed 7: 38/40, 89/100) |
+| B5 | **Winning LoRA** | off | off | Standalone LoRA (H2 + H3) |
+| B6 | **Winning LoRA** | off | on | Reused from Stage A (H1 + H3) |
+| B7 | **Winning LoRA** | on | off | Tests whether router adds value over LoRA |
+| B8 | **Winning LoRA** | on | on | Upper bound: LoRA + full Hermit harness |
+
+**Optional controls (deferred unless needed, not in the 30-run core budget):**
+- **B0 (`Qwen/Qwen3.5-0.8B` stock base control, 1 seed):** Compare LoRA on stock `Qwen3.5-0.8B` vs `qvac/BotPsy-0.8B` if BotPsy's derivative-license check (Tip 50) or forgetting metrics raise concerns.
+- **`--no-thinking` check (1 seed):** Winning LoRA (`off/on`) without thinking to quantify latency vs accuracy.
+
+### 7.3 Stop Gates and Rollback Plan
+
+| Gate | Trigger / Condition | Action / Rollback |
+| --- | --- | --- |
+| **Gate 0a (NVFP4 vs FP8)** | `Qwen4` NVFP4 shows > 2 pt tag drop or elevated schema failure vs FP8 on Step 0b sample | Roll back Teacher A to **FP8 (~60.2 GB, vLLM)** with sequential stage unloading |
+| **Gate 0b (Decision calibration)** | Decision-8B fails calibration on 200–300 hand-labelled examples or scores clearly below teachers on 140-case sanity check | Demote Decision-8B to diagnostic-only; fall back to A2 or two-teacher agreement-only without Decision tie-break |
+| **Gate 1 (Dataset health, Step 3)** | Overall drop > 35%, any class < 50% retention, H4a val accuracy < 98%, or any contamination guard failure | **Stop before training.** Fix prompt ambiguity or top up starved classes; never silently lower thresholds |
+| **Gate 2 (Stage A feasibility)** | Best Stage A LoRA fails to beat Base (`off/on`) or shows severe general-chat / `respond` / `ask_user` regression | **Stop before Stage B.** Do not ship adapter; diagnose data mix/hyperparameters or keep stock `BotPsy-0.8B` + Hermit harness |
+| **Rollback (Production / Eval)** | Any adapter that regresses `blind100` full accuracy, `ask_user`/`decline` safety, or general chat | Revert to unadapted `qvac/BotPsy-0.8B` + `routeIntent` + `skill.normalize` (zero harness changes were made) |
+
+---
+
+## 8. Publishing and Artifacts (Private Hugging Face Hub)
+
+Per repository rules, **real model weights, generated datasets, and real eval outputs are never committed to git**. All artifacts are published to **private Hugging Face Hub repositories** under the owner's account:
+
+1. **Private Model Repo (`<owner>/hermit-botpsy-0.8b-lora`):**
+   - PEFT LoRA adapter in `safetensors` format (`adapter_model.safetensors`, `adapter_config.json`, tokenizer/template metadata, `manifest.json`).
+   - **Optional merged build:** Merged BF16 checkpoint + quantized **`Q4_K_M` GGUF** for on-device / `llama-server` testing, following **Tip 49** of `DojoCodingLabs/hermit` `docs/research/harness-sota-parity.md` (*"Ship one merged GGUF, not per-skill LoRAs"*).
+2. **Private Dataset Repo (`<owner>/hermit-lora-synth-4k`):**
+   - Filtered `train` and `val` splits plus the full `all_labeled` / `quarantine` audit table in **both Parquet and JSONL** formats.
+   - Required columns: `id`, `language`, `clock`, `prompt`, `route_intent`, `teacher_a_tag`, `teacher_a_args_raw`, `teacher_b_tag`, `teacher_b_args_raw`, `decision_top`, `decision_probs_12way`, `selected_teacher`, `final_tag`, `final_args_normalized`, `status` (`kept`/`dropped`), `drop_reason`.
+3. **Eval Reports (Private HF Repo or `evals/` folder in the private model repo):**
+   - Per-run JSON/JSONL metrics, Stage A/B summary tables, per-family breakdowns, and contamination/calibration audit logs uploaded as files (never committed to git).
+
+### 8.1 Model Card & Dataset Card Checklists
+
+**Model Card Checklist:**
+- [ ] Base model (`qvac/BotPsy-0.8B`, pinned SHA) and exact PEFT LoRA config (`r=16, alpha=32`, 10 text target modules).
+- [ ] Exact training dataset link, version/SHA-256, and class counts.
+- [ ] Evaluation summary (mean ± std over 3 seeds on `core40` and `blind100` across Stage A/B, plus general-chat probe).
+- [ ] Intended use & explicit limits (closed 12-action menu; temporal math still requires `extractWhen`; not a general agent).
+- [ ] License & attribution block (Apache 2.0 base/Teacher A; OpenMDW-1.1 notices for Bolt-E4B and Decision-8B).
+
+**Dataset Card Checklist:**
+- [ ] Generation method (synthetic bilingual blueprints, randomized clocks, no `core40`/`blind100` leakage).
+- [ ] Exact labeling stack (`Qwen4-35B-A3B` NVFP4 + `Bolt-E4B-BF16` thinking ON with traces discarded + `Decision-8B-NVFP4`), agreement/tie-break rule (`0.50`/`0.65`), and Step 0 calibration results.
+- [ ] Per-class raw counts, kept counts, disagreement rates, and drop reasons.
+- [ ] Deduplication and n-gram anti-contamination audit results (max observed similarity vs 140 eval cases).
+- [ ] License & attribution block (Apache 2.0 + OpenMDW-1.1; private repo, synthetic data only, no user PII).
+
+### 8.2 License Notes
+
+- **Base student (`qvac/BotPsy-0.8B`) & Teacher A (`Qwen4-35B-A3B`):** **Apache 2.0** (training outputs permitted; verify BotPsy derivative-license notice per Tip 50 before any public release).
+- **Teacher B (`NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`) & Classifier (`NVIDIA-Nemotron-3.5-Decision-8B-NVFP4`):** **OpenMDW-1.1** (permits derivative/training use with attribution and notice preservation; verify Decision-8B's `LICENSE` file on HF at download time).
+
+---
+
+## 9. Risks and Mitigations
 
 | Risk | Why it matters | Mitigation |
 | --- | --- | --- |
-| **Correlated teacher errors** | Both teachers (`Qwen4-35B-A3B` and `Bolt-E4B`) can fail in the same way on ambiguous phrasing or subtle Hermit rules, passing `T_A == T_B` with wrong labels. | Decision 8B still independently gates agreed examples (`p(T) ≥ 0.50`); labels are audited against template ground truth on the ~300 synthetic validation prompts (H4a), and `routeIntent` agreement is enforced where the router acts. |
-| **Disagreement rate too high** | If Teacher A and Teacher B disagree heavily on a class (`ask_user`, `decline`, `messaging`), the `0.65` tie-break filter could drop > 35% overall or < 50% retention on a class, starving training or biasing the dataset. | Log per-class disagreement and retention rates explicitly; enforce the ≥ 50% per-class / ≤ 35% overall guardrails without silently lowering thresholds—generate more prompts for starved classes or inspect prompt ambiguity. |
-| **NVFP4 / FP8 quantization effects on Teacher A (`Qwen4-35B-A3B`)** | BF16 (~113.6 GB) does not fit in 96 GB, so Teacher A runs in **NVFP4** (~45.6 GB) on Blackwell. **There are no published quality scores for `Qwen4` in NVFP4**; CARouter's BFCL 78.8 / IFEval 79.8 numbers are for **FP8** (third-party, settings not stated). Quantization can introduce subtle tool-call/JSON schema errors or tag drift. | Run a **small NVFP4 vs FP8 comparison check on a sample** (50–100 prompts) before full generation; audit schema-failure rate and synthetic validation tag accuracy (H4a), and fall back to **FP8 (~60.2 GB)** if NVFP4 degrades. Keep Teacher B (`Bolt-E4B-BF16`) and `Decision 8B` as independent checks. |
-| **`Qwen4-35B-A3B` being very token-hungry (thinking ON)** | With thinking enabled across 4,000 prompts, `Qwen4` can emit long reasoning traces, inflating Molab runtime well past the estimate or truncating before the final tool call. | Enforce a strict **per-example thinking budget / `max_tokens` cap** (low reasoning / bounded thinking tokens + dedicated reply tokens), calibrate on the Step 0 small batch (50–100 prompts) before running all 4,000, and strip/discard reasoning traces after extracting the final action and arguments. |
-| **Decision 8B precision & calibration (`NVFP4`)** | NVIDIA publishes Decision 8B scores for **NVFP4** only; running on non-Blackwell hardware would force BF16 with unverified calibration. | Molab is confirmed Blackwell, so we run `NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` (~7.09 GB) directly, matching NVIDIA's published precision. If ever moved to a non-Blackwell GPU, switch to BF16 and run a calibration check on a few hundred hand-labelled examples. |
-| **Unverified Decision-model accuracy** | No Decision 8B result file is committed in this repo yet. | Step 0/2a: run `evals/nemotron_decision.py --set all` once (report only). If choice accuracy on the 140 cases is clearly below the teachers, treat the filter as diagnostic-only and fall back to A2. |
-| **Filter removes hard boundary examples** | Disagreement concentrates on the `respond` / `ask_user` / skill boundary. Dropping too many can teach confident-but-wrong behavior (Hammer's irrelevance failure; the no-call collapse in §2.1). | Keep the quarantine log with both teacher outputs and probability vectors; enforce ≥ 50% per-class retention and compare A3 vs A2 specifically on `ask_user` / `decline` (H4b). |
-| **Arguments go unchecked by Decision 8B** | The Decision classifier cannot detect a wrong `contact` or mangled `text`. | Schema validation + Hermit normalizers on non-temporal args; H2 measures residual error with normalizers off; temporal args stay in `extractWhen` (H3). |
-| **Closed 12-action space** | A new skill is invisible to the classifier and shifts the probability baseline. | The script asserts 12 criteria; any menu change forces threshold re-validation, and unscorable tags are dropped. |
-| **Custom pipeline code** | `evals/nemotron_decision.py` loads Decision 8B with `trust_remote_code=True` and the `decision` pipeline, which depends on the installed `transformers` version. | Pin the model revision and `transformers` version, and run it in its own isolated subprocess on Molab. |
-| **Contamination** | Any tuning on `core40`/`blind100` breaks the holdout rule. | Thresholds (`0.50` / `0.65`) are fixed a priori; sweeps use only synthetic validation prompts; the n-gram overlap guard is unchanged. |
+| **NVFP4 quantization effects on Teacher A (`Qwen4-35B-A3B`)** | No published quality scores exist for `Qwen4` in NVFP4; CARouter's BFCL 78.8 / IFEval 79.8 are FP8-only (third-party, settings unstated). | Run Step 0b NVFP4 vs FP8 comparison on 50–100 prompts; fall back to FP8 (~60.2 GB, sequential unloading) if NVFP4 degrades (Gate 0a). |
+| **`Qwen4-35B-A3B` being very token-hungry (thinking ON)** | With thinking enabled across 4,000 prompts, long reasoning traces can blow up runtime or truncate before the tool call. | Enforce a strict per-example thinking budget / `max_tokens` cap calibrated in Step 0b; strip and discard all reasoning traces. |
+| **Correlated teacher errors** | Both teachers can fail identically on ambiguous phrasing or subtle Hermit rules, passing `T_A == T_B` with wrong labels. | Decision-8B independently gates agreed examples (`p(T) ≥ 0.50`); audit on ~300 synthetic val prompts (H4a); enforce `routeIntent` agreement where it acts. |
+| **Disagreement rate too high** | Heavy disagreement on `ask_user`, `decline`, or `messaging` could push drops > 35% or class retention < 50%. | Log per-class disagreement and retention; never silently lower thresholds—top up prompts for starved classes or fix prompt ambiguity (Gate 1). |
+| **Per-skill thinness after 25% general chat rebalance** | Multi-arg skills (`calendar_add`, `reply_message`, `remind`) drop to ~160–175 expected train examples (~80–88/language). | Monitor per-skill retention and Stage A per-family scores; top up any skill below 50% retention before training. |
+| **Decision-8B calibration or runtime drift** | Even in NVIDIA's published NVFP4 precision on Blackwell, domain shift on bilingual Hermit prompts can miscalibrate `0.50`/`0.65`. | Step 0a calibrates Decision-8B on 200–300 hand-labelled synthetic examples on every precision path (NVFP4 and BF16 fallback) plus the 140-case sanity check (Gate 0b). |
+| **Filter removes hard boundary examples** | Disagreements cluster on `respond` / `ask_user` / skill boundaries; over-dropping causes confident-but-wrong calls. | Preserve quarantine table in HF dataset; enforce ≥ 50% per-class retention and compare A3 vs A2 on `ask_user`/`decline` (H4b). |
+| **Arguments unchecked by Decision-8B** | Classifier only scores the 12-way action tag, not `contact` or `text` quality. | Strict `codeArguments` schema validation + Hermit normalizers; H2 measures raw arg quality; `extractWhen` owns all dates (H3). |
+| **Co-resident KV cache OOM or vLLM incompatibility** | `Bolt-E4B` (`Gemma-4-E4B`) or `Decision-8B` (`trust_remote_code`) could hit version conflicts or tighter KV headroom under batching. | Verify exact serving stack and `gpu_memory_utilization` split in Step 0b; fall back to `transformers` for Bolt or sequential subprocesses if needed. |
+| **Contamination** | Any tuning on `core40`/`blind100` breaks holdout integrity. | Thresholds fixed a priori; sweeps use synthetic val only; automated dedup + n-gram overlap guard fails CI on any collision. |
+
+---
+
+## 10. Decisions Log
+
+| Date | Decision |
+| --- | --- |
+| 2026-12-15 | Switch from single teacher (`Qwen3.5-35B-A3B`) to two-teacher ensemble (`Qwen4-35B-A3B` + `NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`) with `NVIDIA-Nemotron-3.5-Decision-8B` as 12-way tag classifier and tie-breaker (`p ≥ 0.50` on agree, `p ≥ 0.65` and strictly higher on disagree). |
+| 2026-12-15 | Reject Muse Ember 1.1 (Meta Model API terms §10.1(ix) prohibit training competing models) and Bolt 74B-A9B (~150 GB BF16, no 2-bit tool-calling scores). |
+| 2026-12-15 | Run **all models locally** on Molab's confirmed **96 GB Blackwell GPU** (no external API providers for Qwen4 or Bolt): `Qwen4-35B-A3B` NVFP4 (~45.6 GB, vLLM + MTP-3; FP8 ~60.2 GB fallback), `Bolt-E4B` BF16 (~16 GB, local), `Decision-8B` NVFP4 (~7.09 GB, confirmed to fit co-resident) -> ~69 GB weights, ~27 GB KV cache headroom. |
+| 2026-12-15 | Enable **thinking ON** for both teachers across all 4,000 prompts (dropping the thinking-low-on-disagreements proposal), enforce a per-example thinking budget, and **discard all reasoning traces** (keep only final action + args as SFT targets). |
+| 2026-12-15 | Include Decision-8B calibration on 200–300 hand-labelled examples in the budget for **every precision path** (NVFP4 and BF16 fallback). |
+| 2026-12-15 | Raise general chat to **25%** (within Tip 46's 20–40% band) inside the fixed 4,000-prompt budget; defer extra capabilities and new skills until the base run shows relative improvement. |
+| 2026-12-15 | Publish adapters (PEFT safetensors + optional merged BF16 / Q4_K_M GGUF per Tip 49), datasets (Parquet + JSONL with full audit columns), and eval reports to **private Hugging Face Hub repos** under the owner's account (never commit real model results to git). |
+
+---
+
+## 11. Open Questions and Planned Phase 3 Deliverables
+
+### Open Questions (Resolve in Step 0 Before Full 4,000-Prompt Run)
+1. **Exact `Qwen4` NVFP4 thinking-token budget:** What cap (256 vs 384 vs 512 thinking tokens) maximizes tag/schema quality on the 50–100 prompt Step 0b batch while keeping Step 1a near ~45–75 min?
+2. **`Bolt-E4B` serving backend on Molab:** Does the installed `vllm` build serve `NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` (`Gemma-4-E4B`) natively alongside `Qwen4` NVFP4, or does it fall back to batched `transformers`?
+3. **Exact `Decision-8B` HF license file & `BotPsy-0.8B` derivative notice:** Confirm both files at download time before creating cards (Tip 50).
+4. **Whether to run optional `B0` (`Qwen/Qwen3.5-0.8B` stock base control):** Decide after Stage A results.
+
+### Planned Phase 3 Deliverables (Not Yet Implemented)
+Once this plan is approved, Phase 3 will add:
+1. `training/data_gen.py` — bilingual blueprint prompt generator (4,000 prompts, Tip 46 class mix), internal dedup + anti-contamination guard against `core40.json`/`blind100.json`, Step 0 calibration/NVFP4-vs-FP8/timing runner, co-resident local labeling (`Qwen4-35B-A3B` NVFP4 vLLM + `Bolt-E4B-BF16` + `Decision-8B-NVFP4`), trace stripping, `routeIntent` + `extractWhen` normalization, `0.50`/`0.65` agreement filter, and Parquet + JSONL export.
+2. `training/train_lora.py` — BF16 PEFT/TRL SFT trainer targeting `Qwen3_5ForConditionalGeneration` text layers with assistant-only loss masking and manifest logging.
+3. `evals/baseline.py` `--adapter` flag — loads a PEFT LoRA adapter on top of `--model` for Stage A/B evaluation.
+4. `notebooks/lora_train.py` — Molab-runnable marimo notebook (passing `marimo check`) structured for the two-session split (Session 1: Steps 0–3; Session 2: Steps 4–5 + private HF upload).
+5. Unit tests covering prompt mix/dedup, overlap guard rejection, two-teacher agreement/tie-break edge cases, schema validation, trace stripping, and adapter loading.
