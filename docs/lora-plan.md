@@ -10,7 +10,7 @@ On the 140 frozen Hermit evaluation cases (`core40` + `blind100`, pinned to `Doj
 | `evals/baseline.py` BF16, full harness (`--router` + `--normalize`) | 38/40 (95.0%) | 89/100 (89.0%) | Matches upstream within 2–4 pts |
 | `evals/baseline.py` BF16, no router, no normalize | 36/40 (90.0%) | 66/100 (66.0%) | **-23 pts** on `blind100` |
 
-Roughly **23 points on `blind100`** come from deterministic code (`routeIntent` narrowing/forcing/out-of-scope rejection + `skill.normalize` rewriting relative dates, contacts, and instruction wrappers) rather than the 0.8B weights alone. The goal of this study is to test whether a LoRA adapter on `qvac/BotPsy-0.8B`—trained with `routeIntent`, a larger open-weights teacher, or a hybrid of both—can recover or exceed that gap while keeping the student model self-contained.
+Roughly **23 points on `blind100`** come from deterministic code (`routeIntent` narrowing/forcing/out-of-scope rejection + `skill.normalize` rewriting relative dates, contacts, and instruction wrappers) rather than the 0.8B weights alone. The goal of this study is to test whether a LoRA adapter on `qvac/BotPsy-0.8B`—trained with `routeIntent`, a larger same-family teacher (`Qwen/Qwen3.5-35B-A3B`), or a consensus hybrid cross-checked by a second model family (`nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`)—can recover or exceed that gap while keeping the student model self-contained.
 
 ---
 
@@ -41,24 +41,29 @@ Roughly **23 points on `blind100`** come from deterministic code (`routeIntent` 
   - **Code-Temporal** ([arxiv.org/abs/2305.15014](https://arxiv.org/abs/2305.15014)) showed that chain-of-thought alone degrades or stalls on temporal reasoning, whereas splitting extraction (LLM) from date computation (Python `datetime` solver) dramatically outperforms end-to-end generation.
   - **nl2time** ([github.com/AndyFooBlah/nl2time](https://github.com/AndyFooBlah/nl2time), [docs/agents.md](https://github.com/AndyFooBlah/nl2time/blob/main/docs/agents.md)) and timezone/commitment benchmarks ([medium.com/@alex.spivakovsky_82733/where-chain-of-thought-is-free-magic-and-where-it-backfires](https://medium.com/@alex.spivakovsky_82733/where-chain-of-thought-is-free-magic-and-where-it-backfires-a1cc7a4c61ba)) report 0% basic timezone/date-arithmetic reliability on a 7B local model and severe failure on commitment extraction even for frontier models, concluding that the model should never be the source of truth for concrete ISO timestamps.
   - **ZhToolLocale** ([doi.org/10.18653/2026.realm-1.3](https://doi.org/10.18653/2026.realm-1.3)) similarly documents silent locale corruption in LLM tool-call arguments and recommends deterministic parsers for calendar/unit resolution.
-- **Takeaway for Hermit:** Neither the 0.8B student *nor* a 30B teacher should be trusted for date arithmetic. All date/time arguments (`remind.at`, `calendar_add.start/end`, `calendar_read.from/to`) in training labels must still be resolved deterministically by `extractWhen` / Hermit's normalizers against each example's synthetic clock.
+- **Takeaway for Hermit:** Neither the 0.8B student, the 35B Qwen3.5 teacher, nor the 30B Nemotron cross-checker should be trusted for date arithmetic. All temporal arguments (`remind.at`, `calendar_add.start/end`, `calendar_read.from/to`) in training labels must always be resolved deterministically by `extractWhen` / Hermit's normalizers against each example's synthetic clock.
 
 ### 2.4 Keeping Thinking On vs Off
 
 - **Cross-format SFT** ([github.com/NielsRogge/agent-distill](https://github.com/NielsRogge/agent-distill)) on Qwen3.5 reasoning students demonstrated that training on clean target actions with empty think blocks (`<think>\n\n</think>\n<tool_call>...`) while keeping thinking **enabled at inference** (with a hard token budget, as in the Qwen3 fusion/budget design, [dmxsf.com/en/blog/qwen3-technical-report](https://dmxsf.com/en/blog/qwen3-technical-report/)) reached 98.1% on MCP tool use without needing synthetic CoT traces.
 - **Recommendation:** Keep **thinking ON at inference** (two-phase 256-token budget + 512-token reply, identical to `evals/baseline.py --mode hermit_skills`) as the primary evaluation setting, and train SFT with empty `<think>\n\n</think>` blocks so the adapter does not waste its 256-token budget on verbose reasoning. Include a secondary check with `--no-thinking` to test whether the LoRA makes thinking unnecessary (cutting latency ~3–4x).
 
-### 2.5 Teacher Model Choice (96 GB GPU Budget)
+### 2.5 Teacher Model and Cross-Family Second Opinion (96 GB GPU Budget)
 
-Because `routeIntent` is a rule-based regex/n-gram router, training *only* on `routeIntent` caps the student at the router's own blind spots (e.g., phrasing not covered by `intent-hints.ts`, subtle `ask_user` vs `respond` distinctions, and multi-language nuance). Using a strong open-weights teacher that runs locally on Molab's 96 GB RTX PRO 6000 removes that ceiling without calling external APIs:
+Because `routeIntent` is a rule-based regex/n-gram router, training *only* on `routeIntent` caps the student at the router's own blind spots. At the same time, distilling from a single teacher risks propagating that family's systematic quirks. On Molab's 96 GB RTX PRO 6000, we can run a strong **primary teacher** and a **cross-family second-opinion verifier** sequentially in isolated subprocesses:
 
-| Candidate Teacher | Params (Total / Active) | BF16 Weights / Total VRAM (@8K) | Tool Calling & Language Fit | Verdict |
+| Role & Model | Params (Total / Active) | BF16 VRAM (Weights / Total) | Tool Benchmarks & Key Properties | Notes |
 | --- | --- | --- | --- | --- |
-| **`Qwen/Qwen3-30B-A3B-Instruct-2507`** ([HF card](https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507), [VRAM](https://aimap.page/en/models/compute/open-models/qwen3-30b-a3b-instruct-2507/)) | 30.5B / 3.3B active (128 experts, 8 active) | ~61.1 GB / **~68.5 GB** | Native tool calling, strong bilingual `es`/`en`, **non-thinking** (no `<think>` token tax), Apache-2.0 | **Primary choice** — ~27 GB headroom on 96 GB, fast MoE decode |
-| `Qwen/Qwen3.5-35B-A3B` ([HF card](https://huggingface.co/Qwen/Qwen3.5-35B-A3B), [VRAM](https://wingsmith.dev/models/qwen3-5-35b-a3b)) | 35B / 3B active (256 experts, 8+1 active) | ~70 GB / **~84 GB** (BF16) or **~42 GB** (FP8) | Same Qwen3.5 XML tool template as BotPsy; tighter in BF16 and slower if thinking stays on | Optional fallback (prefer FP8 if used) |
+| **Main teacher:** `Qwen/Qwen3.5-35B-A3B` ([HF card](https://huggingface.co/Qwen/Qwen3.5-35B-A3B), [VRAM recipe](https://wingsmith.dev/models/qwen3-5-35b-a3b)) | 35B / 3B active (256 experts, 8+1 active) | ~70 GB / **~80–84 GB** (BF16, short ctx) | Official card: **BFCL-V4 67.3**, **TAU2-Bench 81.2** *(note: both measured in thinking mode)*; native Qwen3.5 XML tool format; **exact same tokenizer as `qvac/BotPsy-0.8B` (`vocab_size = 248,320`)**, enabling future on-policy logit/KL distillation | Run with `enable_thinking=False` for fast labeling (there is **no separate Instruct checkpoint** for Qwen3.5-35B-A3B) |
+| **Cross-family second opinion:** `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16` ([HF card](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16)) | 30B / 3.5B active (23 Mamba-2/MoE + 6 Attn, 128+1 experts, 6 active) | ~60 GB / **~68 GB** (BF16, short ctx) | Official card: **BFCL-V4 53.8**; supports English and Spanish; independent Mamba-2/Nemotron family; thinking disable-able via chat template flag | Used as cross-family filter to drop or flag ambiguous / hallucinated teacher labels |
+| *Backup (demoted):* `Qwen/Qwen3-30B-A3B-Instruct-2507` ([HF card](https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507)) | 30.5B / 3.3B active | ~61.1 GB / ~68.5 GB | Non-thinking Instruct checkpoint, **different tokenizer (`vocab_size = 151,936`)** | Demoted to backup only (breaks future logit distillation and Qwen3.5 XML format parity) |
+| *Newer watch-list:* `Qwen/Qwen3.6-35B-A3B` ([HF card](https://huggingface.co/Qwen/Qwen3.6-35B-A3B)) | 35B / 3B active | ~70 GB / ~84 GB | Same 248,320 vocab & Gated DeltaNet MoE architecture, newer release | Not chosen yet: **no published BFCL-V4 score** on its card |
 
-- **VRAM & co-existence:** `Qwen3-30B-A3B-Instruct-2507` uses ~68.5 GB in BF16 (leaving ~27.5 GB free on a 96 GB GPU—enough even to hold `BotPsy-0.8B` BF16 simultaneously at ~6 GB). In practice, teacher labeling and LoRA training will run in **separate sequential subprocesses**, so the teacher is completely unloaded before LoRA training starts and the 0.8B LoRA has all 96 GB free.
-- **Throughput estimate:** With only 3.3B active parameters per token and no `<think>` tokens, `Qwen3-30B-A3B-Instruct-2507` decodes at ~80–140 tok/s single-stream and ~400–800 tok/s batched (batch 16–32) on RTX PRO 6000 Blackwell. Labeling ~4,000 short single-turn prompts (~100 output tokens each ≈ 400k generated tokens) takes **~10–20 minutes**.
+- **Sequential GPU execution (zero VRAM contention on 96 GB):**
+  1. **Subprocess 1 (Main teacher):** Load `Qwen/Qwen3.5-35B-A3B` in BF16 (`enable_thinking=False`, ~70–84 GB VRAM) -> generate tool-calling / `respond` / `ask_user` labels for ~4,000 synthetic prompts -> write raw teacher JSONL -> exit subprocess and free all 96 GB VRAM.
+  2. **Subprocess 2 (Second opinion):** Load `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16` (thinking disabled via chat template, ~60–68 GB VRAM) -> independently label the same ~4,000 prompts -> write Nemotron JSONL -> exit subprocess and free all 96 GB VRAM.
+  3. **Subprocess 3 (Deterministic merge & guard, CPU):** Run Hermit's `routeIntent` + `extractWhen` / normalizers + cross-family consensus filtering + n-gram overlap guard -> write final SFT train/val JSONL files.
+  4. **Subprocess 4+ (Student LoRA training & eval):** Load `qvac/BotPsy-0.8B` in BF16 (~5.0–6.5 GB VRAM) -> train LoRA adapters and run the ablation matrix with full GPU headroom.
 
 ---
 
@@ -68,25 +73,32 @@ Because `routeIntent` is a rule-based regex/n-gram router, training *only* on `r
 
 | ID | Hypothesis | Quantitative Pass Criterion (mean over 3 seeds on `blind100`) |
 | --- | --- | --- |
-| **H1 (Label Source & Router Ceiling)** | Comparing three label sources (`routeIntent`-only vs `teacher`-only vs `hybrid`), a LoRA recovers most of the router gap without `--router`, and `teacher` / `hybrid` labels exceed the `routeIntent`-only ceiling on ambiguous or out-of-pattern prompts. | (a) Best LoRA (`no router, with normalize`) recovers **≥ 70%** of the `blind100` gap between Base (`no router, with normalize`) and Base (`with router, with normalize`) and reaches **≥ 85% `choice_accuracy`** without `--router`. (b) `hybrid` (or `teacher`-only) LoRA beats `routeIntent`-only LoRA on `blind100` `choice_accuracy` by **≥ 2 percentage points** (and reduces `routeIntent` false-narrowing errors). |
-| **H2 (Argument Formatting)** | Training on teacher/hybrid tool calls (with non-temporal args cleaned by Hermit's normalizers) teaches clean argument formatting (`remember.fact`, `reply_message.text`, `read_messages.contact`, valid XML schema) so raw args match without non-temporal normalizers. | On non-temporal families (`memory`, `messaging`, `ask`, `chat`, `decline`), the winning LoRA (`no router, no normalize`) stays within **≤ 3 percentage points** of the same LoRA (`no router, with normalize`). |
+| **H1 (Label Source & Router Ceiling)** | Comparing label sources (`routeIntent`-only vs `teacher`-only vs `hybrid + Nemotron cross-check`), a LoRA recovers most of the router gap without `--router`, and teacher / cross-checked hybrid labels exceed the `routeIntent`-only ceiling on ambiguous or out-of-pattern prompts. | (a) Best LoRA (`no router, with normalize`) recovers **≥ 70%** of the `blind100` gap between Base (`no router, with normalize`) and Base (`with router, with normalize`) and reaches **≥ 85% `choice_accuracy`** without `--router`. (b) `hybrid` (or `teacher`-only) LoRA beats `routeIntent`-only LoRA on `blind100` `choice_accuracy` by **≥ 2 percentage points** (with fewer `routeIntent` false-narrowing errors). |
+| **H2 (Argument Formatting)** | Training on cross-checked teacher/hybrid tool calls (with non-temporal args cleaned by Hermit's normalizers) teaches clean argument formatting (`remember.fact`, `reply_message.text`, `read_messages.contact`, valid Qwen3.5 XML schema) so raw args match without non-temporal normalizers. | On non-temporal families (`memory`, `messaging`, `ask`, `chat`, `decline`), the winning LoRA (`no router, no normalize`) stays within **≤ 3 percentage points** of the same LoRA (`no router, with normalize`). |
 | **H3 (Relative Dates Stay in Code)** | Even after LoRA training with varied synthetic clocks and deterministically resolved training targets, relative-date resolution (`remind.at`, `calendar_add.start/end`, `calendar_read.from/to`) still degrades significantly when `extractWhen` is turned off. | On the `time` and `calendar` families of `blind100`, removing `--normalize` drops LoRA full accuracy by **≥ 10 percentage points**, confirming that deterministic time resolution must remain in code. |
 
-### 3.2 Synthetic Training Data, Label Schemes, and Anti-Contamination Guard
+### 3.2 Synthetic Training Data, Consensus Labeling, and Anti-Contamination Guard
 
-1. **Prompt pool (~4,000 raw synthetic bilingual `es`/`en` prompts -> ~3,000 kept train + 300 val):**
-   - Generated from domain templates (all 10 `firstWinSkills` + plain chat + out-of-scope declines + underspecified `ask_user` prompts) plus optional teacher paraphrasing for phrasing diversity (`voseo`, `tuteo`, casual English), paired with **randomized clocks** (never fixed to `2026-11-11`).
+1. **Prompt pool (~4,000 raw synthetic bilingual `es`/`en` prompts -> ~2,800–3,200 kept train + 300 val after disagreement filtering):**
+   - Generated from domain templates covering all 10 `firstWinSkills` + plain chat + out-of-scope declines + underspecified `ask_user` prompts, with phrasing diversity (`voseo`, `tuteo`, casual English) and **randomized clocks** (never fixed to `2026-11-11`).
    - Target class balance after filtering: **~65–70%** positive tool calls across the 10 skills, **~20%** `respond` (chat + declines), **~10–15%** `ask_user`.
-2. **Three label sources built from the exact same prompt pool (for H1):**
-   - **`routeIntent`-only:** Hermit's deterministic `routeIntent` picks the skill (or `out_of_scope` -> `respond`); slot values come from templates + Hermit normalizers. Prompts where `routeIntent` does not narrow/force are labeled from template ground truth.
-   - **`teacher`-only:** `Qwen/Qwen3-30B-A3B-Instruct-2507` (given Hermit's `menu` prompt + 10 tools) predicts the choice and arguments.
-   - **`hybrid` (primary candidate):**
-     - Where `routeIntent` acts (narrows/forces a skill or flags `out_of_scope`) **and** agrees with the teacher's choice: keep the label.
-     - Where `routeIntent` does *not* act (leaves all 10 skills open): use the teacher's label.
-     - **Where `routeIntent` and the teacher disagree on the choice: discard the example** (consensus filtering removes both regex false positives and teacher hallucinations).
-   - **Mandatory temporal rule across all three label sources:** Any date/time argument (`remind.at`, `calendar_add.start/end`, `calendar_read.from/to`) emitted by the teacher is **always overwritten/resolved by `extractWhen` / Hermit's normalizers** against the example's synthetic clock—never trust teacher date math. Non-temporal args (`reply_message.text`, `remember.fact`, `read_messages.contact`) are also passed through Hermit's normalizers before formatting into Qwen3.5 XML `<tool_call>` targets with empty `<think>\n\n</think>`.
-3. **Strict anti-contamination rules (hard failure in data-gen and CI):**
-   - **Never** use `evals/data/core40.json` or `evals/data/blind100.json` as seeds, templates, few-shot examples, or teacher prompts.
+2. **Definition of "clear disagreement" (Nemotron cross-check):**
+   A teacher label from `Qwen/Qwen3.5-35B-A3B` is **dropped** (or quarantined into a diagnostic log) if `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16` produces a clear disagreement, defined as either:
+   - **Action choice mismatch:** Different skill ID, or one chooses a skill while the other chooses `respond`/`ask_user`, or `ask_user` vs `respond` on prompts explicitly intended as clarification vs decline.
+   - **Materially different non-temporal arguments** (when both select the same skill):
+     - `read_messages` / `reply_message`: different `contact` name/group after Unicode folding (or one populates `contact` and the other omits it).
+     - `remember` / `recall` / `forget` / `reply_message` / `remind` (`text`) / `calendar_add` (`title`): token Jaccard similarity **< 0.50** after Unicode folding and stopword removal on the normalized non-temporal text argument.
+   - **Temporal arguments are excluded from model-to-model comparison** because date/time fields (`remind.at`, `calendar_add.start/end`, `calendar_read.from/to`) are *always* overwritten deterministically by `extractWhen` / Hermit's normalizers against the example's synthetic clock—never trusted from either teacher or verifier.
+3. **Three label sources built from the same prompt pool (for H1):**
+   - **`routeIntent`-only:** Hermit's `routeIntent` picks the skill (or `out_of_scope` -> `respond`); slot values come from templates + Hermit normalizers. Prompts where `routeIntent` does not narrow/force use template ground truth.
+   - **`teacher`-only:** `Qwen/Qwen3.5-35B-A3B` (`enable_thinking=False`) predicts the choice and arguments; temporal and non-temporal args are passed through Hermit's normalizers.
+   - **`hybrid` (primary candidate — router + teacher + Nemotron cross-check):**
+     - Where `routeIntent` acts (narrows/forces a skill or flags `out_of_scope`): require `routeIntent` and `Qwen3.5-35B-A3B` to agree on the choice, and require no clear disagreement from `Nemotron-3-Nano-30B-A3B`.
+     - Where `routeIntent` does *not* act (all 10 skills open): use `Qwen3.5-35B-A3B`'s label only if `Nemotron-3-Nano-30B-A3B` has no clear disagreement.
+     - **Drop all disagreements** (any `routeIntent` vs teacher mismatch or clear teacher vs Nemotron disagreement).
+     - Resolve all temporal args via `extractWhen` / Hermit normalizers, clean non-temporal args via Hermit normalizers, and format into native Qwen3.5 XML `<tool_call>` targets with empty `<think>\n\n</think>`.
+4. **Strict anti-contamination rules (hard failure in data-gen and CI):**
+   - **Never** use `evals/data/core40.json` or `evals/data/blind100.json` as seeds, templates, few-shot examples, or teacher/verifier prompts.
    - Run an automated **n-gram overlap guard** against all 140 prompts in `core40.json` + `blind100.json` after Unicode NFKD folding, lowercasing, and punctuation stripping:
      - Fail on any exact normalized match.
      - Fail on any shared **character 15-gram**, **word 4-gram** (excluding short boilerplate), or token Jaccard similarity **≥ 0.50**.
@@ -94,15 +106,15 @@ Because `routeIntent` is a rule-based regex/n-gram router, training *only* on `r
 
 ### 3.3 Ablation Matrix
 
-Two-stage evaluation on the full 140-case benchmark (`core40` + `blind100`), **3 seeds (`7, 42, 123`)** per condition, reporting **mean ± std (and min–max spread)** for `choice_accuracy`, `full_accuracy`, per-family accuracy, and truncation rates (`think_truncated`, `tool_call_truncated`):
+Two-stage evaluation on the full 140-case benchmark (`core40` + `blind100`), **3 seeds (`7, 42, 123`)** per condition, reporting **mean ± std (and min–max spread)** for `choice_accuracy`, `full_accuracy`, per-family accuracy, disagreement drop rate, and truncation rates (`think_truncated`, `tool_call_truncated`):
 
 **Stage A — Label-source comparison (tests H1, 3 seeds each, `no router, with normalize`):**
 
 | # | Model / Label Source | `--router` | `--normalize` | Purpose |
 | --- | --- | :---: | :---: | --- |
 | A1 | LoRA (`routeIntent`-only labels) | off | on | Measures ceiling of distilling rules alone |
-| A2 | LoRA (`teacher`-only labels) | off | on | Measures pure teacher distillation |
-| A3 | LoRA (`hybrid` consensus labels) | off | on | Primary candidate: router + teacher agreement |
+| A2 | LoRA (`teacher`-only: `Qwen3.5-35B-A3B`) | off | on | Measures pure single-teacher distillation |
+| A3 | LoRA (`hybrid`: `routeIntent` + `Qwen3.5-35B-A3B` + `Nemotron` cross-check) | off | on | Primary candidate: multi-family consensus filtering |
 
 **Stage B — Full 2×2×2 matrix for Base vs winning LoRA from Stage A (tests H1–H3, 3 seeds each):**
 
@@ -134,22 +146,27 @@ Optional secondary check (1 seed): Winning LoRA (`off / on`) with `--no-thinking
 
 ### 3.5 Compute, VRAM, and Runtime Budget (Molab RTX PRO 6000 96 GB)
 
-- **Step 1 — Teacher labeling subprocess (`Qwen/Qwen3-30B-A3B-Instruct-2507`, BF16):**
-  - Peak VRAM: **~68.5–74 GB** (weights 61.1 GB + KV cache for batched single-turn prompts of ~1.1K tokens) — fits comfortably on 96 GB with > 20 GB margin.
-  - Runtime: **~10–20 min** for ~4,000 synthetic prompts (batched decode, no `<think>` overhead). Subprocess exits and releases all VRAM before Step 2.
-  - *(Note: on a low-tier 16–24 GB GPU, teacher labeling can use the 4-bit quantized `Qwen3-30B-A3B-Instruct-2507` at ~21.7 GB VRAM or run `routeIntent`-only.)*
-- **Step 2 — Student LoRA training subprocess (`qvac/BotPsy-0.8B`, BF16 LoRA, `r=16`):**
-  - Peak VRAM: **~5.0–6.5 GB** (1.6 GB frozen BF16 weights + 0.3 GB LoRA/AdamW + 3.0–4.5 GB activations with gradient checkpointing). Fits on any 16 GB T4/L4 as well as RTX PRO 6000.
-  - Runtime: **~1.5–2.5 min per training run** on RTX PRO 6000 (~5–8 min on T4/L4). Training all 3 label-source adapters (`routeIntent`, `teacher`, `hybrid`) × 3 seeds = 9 runs ≈ **~15–22 min** total.
-- **Step 3 — Ablation evaluation (`evals/baseline.py`, 140 cases per run):**
-  - Stage A (3 label sources × 3 seeds = 9 runs) + Stage B (7 remaining conditions × 3 seeds = 21 runs) = **30 eval runs × ~3 min ≈ ~1.5 hours** on RTX PRO 6000.
-- **Total end-to-end budget on Molab RTX PRO 6000 (96 GB):** **~2.0–2.3 hours** (teacher labeling + 9 LoRA trainings + 30 full 140-case evaluations), well within Molab's 12-hour session limit.
+All heavy models run **sequentially in separate subprocesses** so GPU VRAM is fully released between stages:
+
+- **Step 1 — Main teacher labeling (`Qwen/Qwen3.5-35B-A3B`, BF16, `enable_thinking=False`):**
+  - Peak VRAM: **~76–84 GB** (weights ~70 GB + short-context KV cache; text-only, no vision inputs) — fits on 96 GB with ~12–20 GB margin.
+  - Runtime: **~15–25 min** for ~4,000 synthetic prompts (~100 output tokens each, batched decode with 3B active params). Subprocess exits and frees GPU.
+- **Step 2 — Cross-family verification (`nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`, thinking disabled):**
+  - Peak VRAM: **~64–70 GB** (weights ~60 GB + KV/Mamba state) — fits on 96 GB with ~26 GB margin.
+  - Runtime: **~12–20 min** for ~4,000 prompts (3.5B active params, batched). Subprocess exits and frees GPU.
+- **Step 3 — Deterministic merge, normalization & overlap guard (CPU):** **< 1 min**.
+- **Step 4 — Student LoRA training (`qvac/BotPsy-0.8B`, BF16 LoRA, `r=16`):**
+  - Peak VRAM: **~5.0–6.5 GB** (1.6 GB frozen BF16 weights + 0.3 GB LoRA/AdamW + 3.0–4.5 GB activations with gradient checkpointing).
+  - Runtime: **~1.5–2.5 min per run** on RTX PRO 6000 -> 3 label sources × 3 seeds = 9 runs ≈ **~15–22 min**.
+- **Step 5 — Ablation evaluation (`evals/baseline.py`, 140 cases per run):**
+  - Stage A (9 runs) + Stage B (21 remaining runs) = **30 eval runs × ~3 min ≈ ~1.5 hours** on RTX PRO 6000.
+- **Total end-to-end budget on Molab RTX PRO 6000 (96 GB):** **~2.3–2.8 hours** (well within Molab's 12-hour session limit). *(On a low-tier 16–24 GB GPU, Step 4 and Step 5 still run identically in ~5–6.5 GB VRAM using pre-labeled datasets.)*
 
 ### 3.6 Planned Phase 3 Deliverables (Not Yet Implemented)
 
 Once this plan is approved, Phase 3 will add:
-1. `training/data_gen.py` — synthetic bilingual prompt generator, `routeIntent` + `Qwen3-30B-A3B-Instruct-2507` teacher + hybrid consensus labeling, deterministic temporal normalization, and strict n-gram overlap guard against `core40.json` and `blind100.json`.
+1. `training/data_gen.py` — synthetic bilingual prompt generator, sequential `Qwen3.5-35B-A3B` labeling + `Nemotron-3-Nano-30B-A3B` cross-checking, `routeIntent` + `extractWhen` deterministic normalization, disagreement filtering, and strict n-gram overlap guard against `core40.json` and `blind100.json`.
 2. `training/train_lora.py` — BF16 PEFT/TRL SFT trainer targeting `Qwen3_5ForConditionalGeneration` text layers.
 3. `evals/baseline.py` `--adapter` flag — loads a PEFT LoRA adapter on top of `--model` for apples-to-apples evaluation across the ablation matrix.
-4. `notebooks/lora_train.py` — Molab-runnable marimo notebook (passing `marimo check`) for teacher labeling, LoRA training, and ablation evaluation in separate subprocesses.
-5. Unit tests covering data generation, consensus filtering, overlap guard rejection, and adapter loading.
+4. `notebooks/lora_train.py` — Molab-runnable marimo notebook (passing `marimo check`) running Steps 1–5 in isolated subprocesses.
+5. Unit tests covering data generation, disagreement filtering, overlap guard rejection, and adapter loading.
