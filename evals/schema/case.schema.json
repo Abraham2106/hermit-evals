@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Abraham2106/hermit-evals/schema/case.schema.json",
+  "$id": "https://github.com/Abraham2106/hermit-evals/evals/schema/case.schema.json",
   "title": "Hermit decision case",
   "description": "One first-action case from Hermit's core 40 or original blind 100, with the scoreCase contract.",
   "type": "object",

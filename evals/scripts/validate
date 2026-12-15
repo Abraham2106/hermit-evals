@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate hermit-evals case files against schema/case.schema.json.
+"""Validate hermit-evals case files against evals/schema/case.schema.json.
 
 Uses only the Python standard library. Annotation keywords ($schema, $id,
 title, description) are ignored. Any other unknown keyword is an error.

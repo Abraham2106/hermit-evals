@@ -5,11 +5,11 @@ description: Run Hermit's core 40 and blind 100 against a local OpenAI-compatibl
 
 # hermit-evals
 
-Score the published core 40 and blind 100 against a model the user already runs. Do not download a model. Do not commit `runs/` or a `.env`. Do not edit `data/core40.json`, `data/blind100.json`, or `data/skills_menu.json` to make a score go up.
+Score the published core 40 and blind 100 against a model the user already runs. The OpenAI-compatible runner does not download a model. Do not commit `runs/`, `evals/results/` output, or a `.env`. Do not edit `evals/data/core40.json`, `evals/data/blind100.json`, or `evals/data/skills_menu.json` to make a score go up.
 
 ## What "done" means
 
-1. `scripts/validate` prints `ok core40=40 blind100=100 unique_ids=140 skills=10 schema=valid`.
+1. `evals/scripts/validate` prints `ok core40=40 blind100=100 unique_ids=140 skills=10 schema=valid`.
 2. A run writes one JSONL row per case per repeat. A full run of `--set all --repeats 1` has 140 rows. `--repeats 3` has 420.
 3. The same directory contains `report.md` and `report.csv`.
 4. A dry run (`--dry-run`) passes every case and never opens a network connection.
@@ -49,7 +49,7 @@ setup ok
 
 ## Point at a model
 
-The runner speaks the OpenAI chat-completions API. It appends `/v1` if the base URL does not already end in `/v1`, then POSTs `/chat/completions`. Tools come from `data/skills_menu.json` (`parameters`, the lean schema). The system message lists shortened menu labels, the fixed clock line, and the `respond` / `ask_user` choices. The first tool call is the decision. Text with no tool call is `ask_user` when it looks like a question, otherwise `respond`.
+The runner speaks the OpenAI chat-completions API. It appends `/v1` if the base URL does not already end in `/v1`, then POSTs `/chat/completions`. Tools come from `evals/data/skills_menu.json` (`parameters`, the lean schema). The system message lists shortened menu labels, the fixed clock line, and the `respond` / `ask_user` choices. The first tool call is the decision. Text with no tool call is `ask_user` when it looks like a question, otherwise `respond`.
 
 The key is an environment variable. Prefer `HERMIT_EVALS_API_KEY`. `OPENAI_API_KEY` is the fallback. Leave both unset for llama.cpp and Ollama on localhost. Never commit a key, and never put one in the command line. JSONL is passed through a redactor for those two variable names.
 
@@ -119,7 +119,7 @@ Quoted from the saved copies in `docs/references/` (SOURCE URL is line 1 of each
 | `python3: command not found` or `Python 3.11+ is required` | Install Python 3.11+ or [uv](https://docs.astral.sh/uv/), then re-run the setup script. |
 | `uv sync` fails and uv is installed | Delete `.venv` and run the script again. It is safe to repeat. |
 | `No module named hermit_evals` | Run the setup script from the repo root so the editable install exists. Then use `.venv/bin/python` or `.\.venv\Scripts\python`, not a different interpreter. |
-| Validator is not `ok` | The bank files were edited. Restore `data/` and `schema/` from git. Do not "fix" a case to match a model. |
+| Validator is not `ok` | The bank files were edited. Restore `evals/data/` and `evals/schema/` from git. Do not "fix" a case to match a model. |
 | Dry run fails a case | The scorer and the reference answer disagree. That is a bug in this repo, not a model result. |
 | `A live run needs --model and --base-url` | Add both, or pass `--dry-run`. |
 | HTTP 401 | Set `HERMIT_EVALS_API_KEY` in the environment. Do not pass it as an argument. |
@@ -128,6 +128,18 @@ Quoted from the saved copies in `docs/references/` (SOURCE URL is line 1 of each
 | Repeats are identical | Expected at temperature 0. Raise `--repeats` only when you also raise temperature, and say so in the report. The interval clusters by case either way. |
 | The comparison table has one model | The second run used a different `--runs-dir`, or the same `--model` string, so the rows merged. |
 | A key appears in a JSONL row | It should have been redacted. Delete the file before committing. `runs/` is gitignored. |
+
+## Baseline for Qwen/Qwen3.5-0.8B
+
+`evals/baseline.py` is a separate runner. It downloads the base model (no LoRA), in bf16 on CUDA and float32 on CPU. It builds Hermit's menu-style system prompt from `packages/model/src/prompt.ts` at `3b88b52`, with the skill menu, the case clock, and the conversation, then applies the Qwen chat template with thinking off. Six worked examples in that prompt are also core-40 cases (`es-remind-1`, `es-recall-1`, `es-cal-read-1`, `es-read-1`, `es-reply-1`, `es-chat-1`). Each of the 12 choices gets a probability from the continuation log-likelihood of `{"choice":"<id>"` and a softmax. It then greedy-decodes one JSON action and scores it with the case's expected choice, `exact_canonical_json`, and `contains_case_insensitive`. It does not apply `skill.normalize`.
+
+Qwen3.5 is a hybrid of Gated DeltaNet and full attention (`model_type` `qwen3_5`). The model card says to install transformers from git main. This repo pins PyPI `transformers==5.27.1`, which contains `Qwen3_5ForConditionalGeneration`, and `kernels>=0.19.1,<0.20` because that release depends on it. Without `causal-conv1d` and `fla`, the DeltaNet path uses the PyTorch fallback. Set `HERMIT_USE_KERNELS=1` only when you want `use_kernels=True` (the transformers docs recommend that on NVIDIA GB10). Molab's RTX PRO 6000 is not that path; leave the variable unset.
+
+```bash
+python evals/baseline.py --set all --device cuda
+```
+
+Output, gitignored except `evals/results/.gitkeep`: `evals/results/<model>.jsonl`, plus `<model>.summary.md` and `<model>.summary.json`. The Molab notebook is `notebooks/qwen35_baseline.py`. It clones this repo, runs the command above, and can upload the results to a private Hugging Face dataset when `HF_TOKEN` and `HERMIT_EVALS_HF_REPO` are set in the environment.
 
 ## Sources
 

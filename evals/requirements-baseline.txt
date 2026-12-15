@@ -1,0 +1,10 @@
+# Qwen3.5-0.8B is a hybrid (Gated DeltaNet + attention), model_type qwen3_5.
+# The model card says to install transformers from git main. PyPI transformers
+# 5.27.1 contains Qwen3_5ForConditionalGeneration (added 2026-02-09) and depends
+# on kernels>=0.19.1,<0.20. Do not pin torch here: Molab already has a CUDA build.
+# Install torch yourself on a machine that does not.
+transformers==5.27.1
+kernels>=0.19.1,<0.20
+accelerate>=1.1.0
+huggingface_hub>=0.26
+pillow>=10.0.1

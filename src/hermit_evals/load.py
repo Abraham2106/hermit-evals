@@ -11,14 +11,14 @@ def repo_root() -> Path:
     override = os.environ.get("HERMIT_EVALS_ROOT")
     if override:
         root = Path(override).resolve()
-        if not (root / "data" / "core40.json").is_file():
-            raise SystemExit(f"HERMIT_EVALS_ROOT has no data/core40.json: {root}")
+        if not (root / "evals" / "data" / "core40.json").is_file():
+            raise SystemExit(f"HERMIT_EVALS_ROOT has no evals/data/core40.json: {root}")
         return root
     here = Path.cwd().resolve()
     for candidate in (here, *here.parents):
-        if (candidate / "data" / "core40.json").is_file():
+        if (candidate / "evals" / "data" / "core40.json").is_file():
             return candidate
-    raise SystemExit("Run this from a clone of hermit-evals (data/core40.json was not found).")
+    raise SystemExit("Run this from a clone of hermit-evals (evals/data/core40.json was not found).")
 
 
 def load_cases(root: Path, which: str) -> list[dict]:
@@ -27,7 +27,7 @@ def load_cases(root: Path, which: str) -> list[dict]:
         raise SystemExit(f"unknown set {which}")
     cases: list[dict] = []
     for name in names[which]:
-        path = root / "data" / name
+        path = root / "evals" / "data" / name
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, list):
             raise SystemExit(f"{path} is not a list")
@@ -36,4 +36,4 @@ def load_cases(root: Path, which: str) -> list[dict]:
 
 
 def load_menu(root: Path) -> dict:
-    return json.loads((root / "data" / "skills_menu.json").read_text(encoding="utf-8"))
+    return json.loads((root / "evals" / "data" / "skills_menu.json").read_text(encoding="utf-8"))

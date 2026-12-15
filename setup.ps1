@@ -24,7 +24,7 @@ if (Get-Command uv -ErrorAction SilentlyContinue) {
     .\.venv\Scripts\python -m pip install -e ".[dev]"
 }
 
-.\.venv\Scripts\python scripts/validate
+.\.venv\Scripts\python evals/scripts/validate
 .\.venv\Scripts\python -m pytest
 .\.venv\Scripts\python -m hermit_evals run --dry-run --set all --runs-dir runs/setup-smoke
 Write-Host "setup ok"
