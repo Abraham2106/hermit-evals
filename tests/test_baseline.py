@@ -54,3 +54,62 @@ def test_results_dir_is_empty_of_model_output():
     results = Path(repo_root() / "evals" / "results")
     extras = [path.name for path in results.iterdir() if path.name != ".gitkeep"]
     assert extras == []
+
+
+def load_module(rel: str, name: str):
+    path = repo_root() / rel
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_hermit_skills_mode_parses_xml_and_json_tool_calls():
+    baseline = load_baseline()
+    choices = baseline.choices_of(load_menu(repo_root()))
+    xml_raw = "<think>need remind</think>\n<tool_call>\n<function=remind>\n<parameter=text>\nllamar a mamá\n</parameter>\n<parameter=at>\n2026-11-11T21:00:00\n</parameter>\n</function>\n</tool_call>"
+    choice, args = baseline.parse_native_tool_call(xml_raw, choices)
+    assert choice == "remind"
+    assert args == {"text": "llamar a mamá", "at": "2026-11-11T21:00:00"}
+
+    json_raw = '<tool_call>{"name": "recall", "arguments": {"query": "pasaporte"}}</tool_call>'
+    choice, args = baseline.parse_native_tool_call(json_raw, choices)
+    assert choice == "recall" and args == {"query": "pasaporte"}
+
+    assert baseline.parse_native_tool_call("¿A qué hora quieres la alarma?", choices) == ("ask_user", {})
+    assert baseline.parse_native_tool_call("Hola, ¿en qué te ayudo?", choices) == ("ask_user", {})
+    assert baseline.parse_native_tool_call("No puedo hacer transferencias bancarias.", choices) == ("respond", {})
+    assert baseline.main(["--mode", "hermit_skills", "--check", "--limit", "2"]) == 0
+
+
+def test_nemotron_decision_check_and_choice_scoring():
+    nem = load_module("evals/nemotron_decision.py", "hermit_nemotron")
+    root = repo_root()
+    menu = load_menu(root)
+    criteria = nem.build_criteria(menu)
+    assert len(criteria) == 12
+    assert "respond" in criteria and "ask_user" in criteria
+    respond_case = next(c for c in load_cases(root, "core40") if c["expected"]["choice"] == "respond")
+    assert nem.score_choice(respond_case, "respond")[0] is True
+    assert nem.score_choice(respond_case, "ask_user")[0] is True
+    assert nem.score_choice(respond_case, "remind")[0] is False
+    assert nem.main(["--check", "--limit", "2"]) == 0
+
+
+def test_compare_combines_generative_and_choice_only_runs():
+    cmp_mod = load_module("evals/compare.py", "hermit_compare")
+    runs = {
+        "qwen3.5-0.8b_menu": [
+            {"run_name": "qwen3.5-0.8b_menu", "model": "Qwen/Qwen3.5-0.8B", "mode": "menu", "set": "core40", "language": "es", "family": "time", "choice_correct": True, "correct": False, "latency_s": 0.9},
+            {"run_name": "qwen3.5-0.8b_menu", "model": "Qwen/Qwen3.5-0.8B", "mode": "menu", "set": "blind100", "language": "en", "family": "chat", "choice_correct": True, "correct": True, "latency_s": 0.8},
+        ],
+        "nemotron-3.5-decision-8b": [
+            {"run_name": "nemotron-3.5-decision-8b", "model": "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16", "mode": "decision", "set": "core40", "language": "es", "family": "time", "choice_correct": True, "correct": None, "latency_s": 0.2},
+            {"run_name": "nemotron-3.5-decision-8b", "model": "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16", "mode": "decision", "set": "blind100", "language": "en", "family": "chat", "choice_correct": False, "correct": None, "latency_s": 0.2},
+        ],
+    }
+    summary, md = cmp_mod.build_comparison(runs)
+    assert summary["nemotron-3.5-decision-8b"]["total"]["full_ok"] is None
+    assert "Choice accuracy (all models)" in md
+    assert "Full action accuracy (choice + arguments)" in md
+    assert "| `nemotron-3.5-decision-8b` | `decision` | — |" in md
