@@ -114,11 +114,25 @@ def score_action(case: dict[str, Any], choice: str, args: dict[str, Any] | None)
     return True, choice_correct, None
 
 
-def system_prompt(menu: dict[str, Any], case: dict[str, Any]) -> str:
-    """Menu style from packages/model/src/prompt.ts systemPrompt, plus one JSON reply line.
+def _args_hint(skill: dict[str, Any]) -> str:
+    params = skill.get("parameters") or {}
+    props = params.get("properties") or {}
+    if not props:
+        return "(no args)"
+    required = set(params.get("required") or [])
+    parts = []
+    for name, spec in props.items():
+        desc = spec.get("description", "")
+        opt = "" if name in required else " (optional)"
+        parts.append(f"{name}{opt}: {desc}" if desc else f"{name}{opt}")
+    return "; ".join(parts)
 
-    The JSON line is not in Hermit's prompt. Upstream constrains the decode with a JSON schema.
-    This runner has no grammar, so the line asks for {"choice","args"} in plain text.
+
+def system_prompt(menu: dict[str, Any], case: dict[str, Any]) -> str:
+    """Menu style from packages/model/src/prompt.ts systemPrompt, plus argument schemas and one JSON reply line.
+
+    Upstream passes the argument schemas via tool definitions or choiceSchema.
+    This runner has no grammar, so each menu line also lists its argument names and descriptions.
     """
     ctx = case["context"]
     language = ctx.get("runnerContextLanguage") or "en"
@@ -135,7 +149,7 @@ def system_prompt(menu: dict[str, Any], case: dict[str, Any]) -> str:
         "Menu:",
     ]
     for skill in menu["skills"]:
-        lines.append(f"- {skill['name']}: {skill['menuLabel']}")
+        lines.append(f"- {skill['name']}: {skill['menuLabel']} | args: {_args_hint(skill)}")
     lines.append("- respond: answer the user in words")
     lines.append("- ask_user: ask the user a short question")
     lines.append("")
@@ -195,23 +209,35 @@ def continuation_logprobs(model: Any, tokenizer: Any, prompt_text: str, choices:
     import torch
 
     prefix = prompt_text + '{"choice":"'
+    pre_ids = tokenizer.encode(prefix, add_special_tokens=False)
     device = next(model.parameters()).device
-    scores: list[float] = []
+    seqs: list[tuple[list[int], int]] = []
     for choice in choices:
-        pre_ids = tokenizer.encode(prefix, add_special_tokens=False)
         full_ids = tokenizer.encode(prefix + choice + '"', add_special_tokens=False)
         shared = 0
         while shared < len(pre_ids) and shared < len(full_ids) and pre_ids[shared] == full_ids[shared]:
             shared += 1
+        seqs.append((full_ids, shared))
+
+    pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else (tokenizer.eos_token_id or 0)
+    max_len = max(len(ids) for ids, _ in seqs)
+    batch_ids = torch.full((len(seqs), max_len), pad_id, dtype=torch.long, device=device)
+    attn_mask = torch.zeros((len(seqs), max_len), dtype=torch.long, device=device)
+    for row_idx, (ids, _shared) in enumerate(seqs):
+        batch_ids[row_idx, : len(ids)] = torch.tensor(ids, dtype=torch.long, device=device)
+        attn_mask[row_idx, : len(ids)] = 1
+
+    with torch.inference_mode():
+        logits = model(input_ids=batch_ids, attention_mask=attn_mask).logits
+
+    scores: list[float] = []
+    for row_idx, (full_ids, shared) in enumerate(seqs):
         if shared >= len(full_ids):
             scores.append(float("-inf"))
             continue
-        ids = torch.tensor([full_ids], device=device)
-        with torch.inference_mode():
-            logits = model(input_ids=ids).logits
         total = 0.0
         for index in range(shared, len(full_ids)):
-            step = logits[0, index - 1]
+            step = logits[row_idx, index - 1]
             log_probs = torch.log_softmax(step.float(), dim=-1)
             total += float(log_probs[full_ids[index]])
         scores.append(total)
@@ -339,15 +365,18 @@ def run(args: argparse.Namespace) -> int:
     started = time.perf_counter()
     model, tokenizer = load_model(args.model, args.device)
     load_s = time.perf_counter() - started
+    results_dir = Path(args.results_dir)
+    results_dir.mkdir(parents=True, exist_ok=True)
+    jsonl = results_dir / f"{slug(args.model)}.jsonl"
     rows: list[dict[str, Any]] = []
-    for case in cases:
-        t0 = time.perf_counter()
-        prompt_text = render_prompt(tokenizer, messages_for(menu, case))
-        probabilities = continuation_logprobs(model, tokenizer, prompt_text, choices)
-        choice, parsed, raw = greedy_action(model, tokenizer, prompt_text, choices, args.max_new_tokens)
-        correct, choice_correct, reason = score_action(case, choice, parsed)
-        rows.append(
-            {
+    with jsonl.open("w", encoding="utf-8") as handle:
+        for case in cases:
+            t0 = time.perf_counter()
+            prompt_text = render_prompt(tokenizer, messages_for(menu, case))
+            probabilities = continuation_logprobs(model, tokenizer, prompt_text, choices)
+            choice, parsed, raw = greedy_action(model, tokenizer, prompt_text, choices, args.max_new_tokens)
+            correct, choice_correct, reason = score_action(case, choice, parsed)
+            row = {
                 "id": case["id"],
                 "set": case["set"],
                 "language": case["language"],
@@ -361,11 +390,13 @@ def run(args: argparse.Namespace) -> int:
                 "latency_s": time.perf_counter() - t0,
                 "reason": reason,
             }
-        )
-        print(f"{case['id']} choice={choice} correct={correct} {rows[-1]['latency_s']:.1f}s", flush=True)
+            rows.append(row)
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+            handle.flush()
+            print(f"[{len(rows)}/{len(cases)}] {case['id']} choice={choice} correct={correct} {row['latency_s']:.2f}s", flush=True)
     wall_s = time.perf_counter() - started
     summary = summarize(rows, args.model, wall_s, load_s)
-    jsonl, summary_json, summary_md = write_outputs(rows, summary, Path(args.results_dir), args.model)
+    jsonl, summary_json, summary_md = write_outputs(rows, summary, results_dir, args.model)
     print(summary_markdown(summary))
     print(f"wrote {jsonl}")
     print(f"wrote {summary_json}")
