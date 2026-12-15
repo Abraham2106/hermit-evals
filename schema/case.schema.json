@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Abraham2106/hermit-evals/schema/case.schema.json",
+  "title": "Hermit decision case",
+  "description": "One first-action case from Hermit's core 40 or original blind 100, with the scoreCase contract.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "set",
+    "language",
+    "family",
+    "category",
+    "prompt",
+    "conversation",
+    "context",
+    "expected",
+    "arguments",
+    "extraArguments",
+    "normalizeBeforeScore",
+    "acceptedAlternatives",
+    "sourceNotes",
+    "scoring",
+    "sourceExpect"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "set": {
+      "enum": [
+        "core40",
+        "blind100"
+      ]
+    },
+    "language": {
+      "enum": [
+        "es",
+        "en"
+      ]
+    },
+    "family": {
+      "enum": [
+        "time",
+        "memory",
+        "calendar",
+        "messaging",
+        "ask",
+        "decline",
+        "chat"
+      ]
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1
+    },
+    "prompt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "conversation": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "content"
+        ],
+        "properties": {
+          "role": {
+            "enum": [
+              "user"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "context": {
+      "const": {
+        "clock": {
+          "nowIso": "2026-11-11T21:00:00-06:00",
+          "epochMs": 1794452400000,
+          "timeZone": "America/Costa_Rica",
+          "promptLine": "Wednesday, November 11, 2026, 21:00 local time (today is 2026-11-11; tomorrow is Thursday 2026-11-12; then Friday 2026-11-13, Saturday 2026-11-14, Sunday 2026-11-15, Monday 2026-11-16, Tuesday 2026-11-17, Wednesday 2026-11-18)"
+        },
+        "memory": [],
+        "profile": [],
+        "priorTurns": [],
+        "menu": "firstWinSkills",
+        "runnerContextLanguage": "en"
+      }
+    },
+    "expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "choice",
+        "alsoAccepts"
+      ],
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "minLength": 1
+        },
+        "choice": {
+          "type": "string",
+          "minLength": 1
+        },
+        "alsoAccepts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "arguments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "match",
+          "value",
+          "normalizedBeforeScore"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "match": {
+            "enum": [
+              "exact_canonical_json",
+              "contains_case_insensitive"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "normalizedBeforeScore": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "extraArguments": {
+      "enum": [
+        "ignored",
+        "not_applicable"
+      ]
+    },
+    "normalizeBeforeScore": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "acceptedAlternatives": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "sourceNotes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "scoring": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceExpect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "choice"
+      ],
+      "properties": {
+        "choice": {
+          "type": "string",
+          "minLength": 1
+        },
+        "args": {
+          "type": "object"
+        },
+        "contains": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}
