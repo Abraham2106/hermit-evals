@@ -606,11 +606,20 @@ def summarize(
     *,
     mode: str = "menu",
     run_name: str | None = None,
+    normalization_applied: bool = False,
+    router_applied: bool = False,
 ) -> dict[str, Any]:
     by_set = {name: _rate([row for row in rows if row["set"] == name]) for name in ("core40", "blind100")}
     by_language: dict[str, Any] = {}
     for language in sorted({row["language"] for row in rows}):
         by_language[language] = _rate([row for row in rows if row["language"] == language])
+    note = (
+        "Hermit skill.normalize is applied before scoring."
+        if normalization_applied
+        else "Arguments are scored as generated. Hermit's skill.normalize is not applied."
+    )
+    if router_applied:
+        note = "Hermit routeIntent router enabled. " + note
     return {
         "run_name": run_name or slug(model_id),
         "model": model_id,
@@ -621,8 +630,9 @@ def summarize(
         "blind100": by_set["blind100"],
         "total": _rate(rows),
         "by_language": by_language,
-        "normalization_applied": False,
-        "note": "Arguments are scored as generated. Hermit's skill.normalize is not applied.",
+        "normalization_applied": normalization_applied,
+        "router_applied": router_applied,
+        "note": note,
     }
 
 
@@ -698,7 +708,16 @@ def run(args: argparse.Namespace) -> int:
     top_p = args.top_p
     top_k = args.top_k
     presence_penalty = args.presence_penalty if args.presence_penalty is not None else (1.5 if mode == "hermit_skills" else 0.0)
+    use_normalize = args.normalize if args.normalize is not None else (mode == "hermit_skills")
     router_map = load_router_map(args.router)
+    norm_hints: dict[str, dict[str, Any]] = {}
+    normalize_fn = None
+    if use_normalize:
+        sys.path.insert(0, str(bank_root()))
+        import normalize as _norm_mod
+
+        norm_hints = _norm_mod.load_hints()
+        normalize_fn = _norm_mod.normalize_args
     file_stem = args.run_name or slug(args.model)
     if args.check:
         case = cases[0]
@@ -709,7 +728,8 @@ def run(args: argparse.Namespace) -> int:
         print(
             f"check ok mode={mode} prompt={prompt_style} thinking={enable_thinking} "
             f"think_budget={thinking_budget} max_new={max_new_tokens} temp={temperature} "
-            f"presence_penalty={presence_penalty} router={len(router_map)} cases={len(cases)} choices={len(choices)} first={case['id']}"
+            f"presence_penalty={presence_penalty} router={len(router_map)} normalize={use_normalize} "
+            f"cases={len(cases)} choices={len(choices)} first={case['id']}"
         )
         return 0
     started = time.perf_counter()
@@ -785,19 +805,26 @@ def run(args: argparse.Namespace) -> int:
                         choice, parsed = r_choice, r_parsed
                         raw = raw + "\n[rescue]\n<tool_call>\n" + r_raw
                         flags["tool_call_truncated"] = r_flags["tool_call_truncated"]
-            correct, choice_correct, reason = score_action(case, choice, parsed)
+            scored_args = (
+                normalize_fn(choice, parsed, case["prompt"], norm_hints.get(case["id"]))
+                if (normalize_fn is not None and choice not in ("respond", "ask_user"))
+                else parsed
+            )
+            correct, choice_correct, reason = score_action(case, choice, scored_args)
             row = {
                 "run_name": file_stem,
                 "model": args.model,
                 "mode": mode,
                 "prompt_style": prompt_style if mode == "hermit_skills" else "menu",
                 "router_used": bool(route),
+                "normalized": use_normalize,
                 "id": case["id"],
                 "set": case["set"],
                 "language": case["language"],
                 "family": case["family"],
                 "predicted_choice": choice,
-                "parsed_args": parsed,
+                "parsed_args": scored_args,
+                "raw_parsed_args": parsed,
                 "raw_output": raw,
                 "think_truncated": flags["think_truncated"],
                 "tool_call_truncated": flags["tool_call_truncated"],
@@ -816,7 +843,16 @@ def run(args: argparse.Namespace) -> int:
                 flush=True,
             )
     wall_s = time.perf_counter() - started
-    summary = summarize(rows, args.model, wall_s, load_s, mode=mode, run_name=file_stem)
+    summary = summarize(
+        rows,
+        args.model,
+        wall_s,
+        load_s,
+        mode=mode,
+        run_name=file_stem,
+        normalization_applied=use_normalize,
+        router_applied=bool(router_map),
+    )
     jsonl, summary_json, summary_md = write_outputs(rows, summary, results_dir, file_stem)
     print(summary_markdown(summary))
     print(f"wrote {jsonl}")
@@ -843,6 +879,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--presence-penalty", type=float, default=None, help="Presence penalty on generated tokens (default 1.5 in hermit_skills, 0.0 in menu).")
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--router", default=None, help="Optional JSON file mapping case id -> {skills, force, out_of_scope}.")
+    parser.add_argument("--normalize", action=argparse.BooleanOptionalAction, default=None, help="Apply Hermit skill.normalize before scoring (default on in hermit_skills, off in menu).")
     parser.add_argument("--results-dir", default=str(bank_root() / "results"))
     parser.add_argument("--check", action="store_true", help="Build one prompt and exit. Does not load the model.")
     args = parser.parse_args(argv)
