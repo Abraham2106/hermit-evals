@@ -1,0 +1,21 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: setup
+        run: ./setup.sh
+      - name: tests
+        run: .venv/bin/python -m pytest
+      - name: validate
+        run: .venv/bin/python scripts/validate
+      - name: dry run
+        run: .venv/bin/python -m hermit_evals run --dry-run --set all --runs-dir runs/ci
