@@ -11,6 +11,8 @@
 #     "accelerate>=1.1.0",
 #     "huggingface-hub>=0.26",
 # ]
+# [tool.marimo.runtime]
+# dotenv = [".env"]
 # ///
 
 import marimo
@@ -60,7 +62,17 @@ def _():
 
 
 @app.cell
-def _(Path, os):
+def _(Path, mo, os):
+    # Load local .env if present (marimo also loads dotenv = [".env"] from script metadata)
+    for _dotenv_cand in (Path(".env"), Path("../.env")):
+        if _dotenv_cand.is_file():
+            for _line in _dotenv_cand.read_text(encoding="utf-8").splitlines():
+                _s = _line.strip()
+                if not _s or _s.startswith("#") or "=" not in _s:
+                    continue
+                _k, _v = _s.split("=", 1)
+                os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
+
     # === Configuration ===
     BASE_MODEL = "qvac/BotPsy-0.8B"
     BASE_REVISION = "main"  # Pin to exact HF commit SHA
@@ -127,6 +139,12 @@ def _(Path, os):
     HF_S3_BUCKET = os.environ.get("HF_S3_BUCKET", "")
     OUTPUT_DIR = Path("outputs/nb3")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    mo.md(
+        "**Env status (values hidden):** "
+        f"`HF_TOKEN`: {'set' if HF_TOKEN else 'missing'} | "
+        f"`HF_BUCKET_URI`: {'set' if HF_BUCKET_URI else 'missing'} | "
+        f"`HF_S3_ENDPOINT`/`HF_S3_BUCKET`: {'set' if (HF_S3_ENDPOINT and HF_S3_BUCKET) else 'missing'}"
+    )
     return (
         BASE_MODEL,
         BASE_REVISION,
