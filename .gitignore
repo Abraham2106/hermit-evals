@@ -6,6 +6,7 @@ __pycache__/
 .DS_Store
 .venv/
 runs/
+outputs/
 dist/
 *.egg-info
 .pytest_cache/
