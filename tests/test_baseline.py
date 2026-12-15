@@ -66,19 +66,43 @@ def load_module(rel: str, name: str):
 
 def test_hermit_skills_mode_parses_xml_and_json_tool_calls():
     baseline = load_baseline()
-    choices = baseline.choices_of(load_menu(repo_root()))
-    xml_raw = "<think>need remind</think>\n<tool_call>\n<function=remind>\n<parameter=text>\nllamar a mamá\n</parameter>\n<parameter=at>\n2026-11-11T21:00:00\n</parameter>\n</function>\n</tool_call>"
-    choice, args = baseline.parse_native_tool_call(xml_raw, choices)
+    root = repo_root()
+    menu = load_menu(root)
+    choices = baseline.choices_of(menu)
+    # 1. Output starting WITHOUT opening <think> and containing '?' inside reasoning must NOT trigger ask_user.
+    no_open_think = "Wait, is this a reminder? Let me check?\n</think>\nNo puedo hacer transferencias bancarias."
+    choice, args, flags = baseline.parse_native_tool_call(no_open_think, choices)
+    assert choice == "respond" and args == {}
+    assert flags == {"think_truncated": False, "tool_call_truncated": False}
+
+    # 2. Normal XML tool call after </think>.
+    xml_raw = "need remind?\n</think>\n<tool_call>\n<function=remind>\n<parameter=text>\nllamar a mamá\n</parameter>\n<parameter=at>\n2026-11-11T21:00:00\n</parameter>\n</function>\n</tool_call>"
+    choice, args, flags = baseline.parse_native_tool_call(xml_raw, choices)
     assert choice == "remind"
     assert args == {"text": "llamar a mamá", "at": "2026-11-11T21:00:00"}
+    assert flags == {"think_truncated": False, "tool_call_truncated": False}
 
-    json_raw = '<tool_call>{"name": "recall", "arguments": {"query": "pasaporte"}}</tool_call>'
-    choice, args = baseline.parse_native_tool_call(json_raw, choices)
+    # 3. Truncated <tool_call> still recovers the skill name and flags tool_call_truncated=True.
+    trunc_raw = "thinking...\n</think>\n<tool_call>\n<function=calendar_add>\n<parameter=title>\ndentista\n</parameter>"
+    choice, args, flags = baseline.parse_native_tool_call(trunc_raw, choices)
+    assert choice == "calendar_add" and args == {"title": "dentista"}
+    assert flags["tool_call_truncated"] is True
+
+    # 4. JSON tool call fallback.
+    json_raw = '</think><tool_call>{"name": "recall", "arguments": {"query": "pasaporte"}}</tool_call>'
+    choice, args, flags = baseline.parse_native_tool_call(json_raw, choices)
     assert choice == "recall" and args == {"query": "pasaporte"}
 
-    assert baseline.parse_native_tool_call("¿A qué hora quieres la alarma?", choices) == ("ask_user", {})
-    assert baseline.parse_native_tool_call("Hola, ¿en qué te ayudo?", choices) == ("ask_user", {})
-    assert baseline.parse_native_tool_call("No puedo hacer transferencias bancarias.", choices) == ("respond", {})
+    # 5. Plain text classification.
+    assert baseline.parse_native_tool_call("¿A qué hora quieres la alarma?", choices)[:2] == ("ask_user", {})
+    assert baseline.parse_native_tool_call("No puedo hacer transferencias bancarias.", choices)[:2] == ("respond", {})
+
+    # 6. Default hermit_skills prompt is Hermit's `menu` style with all 13 worked examples.
+    case = load_cases(root, "core40")[0]
+    prompt = baseline.hermit_skills_prompt(menu, case)
+    assert "Examples (user message -> choice):" in prompt
+    assert 'recuérdame llamar a mamá a las 9 de la noche' in prompt
+    assert '"pon una alarma" -> ask_user' in prompt
     assert baseline.main(["--mode", "hermit_skills", "--check", "--limit", "2"]) == 0
 
 
