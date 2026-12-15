@@ -33,7 +33,7 @@ def _():
 
 
 @app.cell
-def _(deque, subprocess):
+def _(deque, os, subprocess, sys):
     def run_logged(cmd, cwd=None, env=None, keep=80):
         """Run a command, stream stdout/stderr to the cell console, and clean up on interrupt."""
         tail = deque(maxlen=keep)
@@ -61,19 +61,58 @@ def _(deque, subprocess):
                     proc.kill()
             raise
 
-    return (run_logged,)
+    def run_eval_cmd(mo, root, script, extra_args, summary_stem, dataset_value, limit_value, torch_mod):
+        if not torch_mod.cuda.is_available():
+            return mo.callout(
+                mo.md("CUDA is not available in this kernel. Attach the GPU in Configure Resources and restart."),
+                kind="warn",
+            )
+        env = os.environ.copy()
+        env.setdefault("HERMIT_USE_KERNELS", "0")
+        env["PYTHONUNBUFFERED"] = "1"
+        cmd = [
+            sys.executable,
+            script,
+            "--set",
+            dataset_value,
+            "--device",
+            "cuda",
+            "--results-dir",
+            "evals/results",
+            *extra_args,
+        ]
+        if int(limit_value) > 0:
+            cmd.extend(["--limit", str(int(limit_value))])
+        code, tail = run_logged(cmd, cwd=root, env=env)
+        summary_path = root / "evals" / "results" / f"{summary_stem}.summary.md"
+        if code != 0:
+            return mo.callout(
+                mo.md(f"`{script}` failed (exit {code}). Last lines:\n\n```\n{tail}\n```"),
+                kind="danger",
+            )
+        if not summary_path.is_file():
+            return mo.callout(
+                mo.md(f"`{script}` finished but `{summary_path.name}` is missing.\n\n```\n{tail}\n```"),
+                kind="warn",
+            )
+        return mo.md(summary_path.read_text(encoding="utf-8"))
+
+    return run_eval_cmd, run_logged
 
 
 @app.cell
 def _(mo):
     mo.md("""
-    # Hermit baseline: Qwen/Qwen3.5-0.8B
+    # Hermit Evals on Molab: 4 Separate Model Runs
 
-    Scores the base model (no LoRA) on the core 40 and the blind 100.
+    Run any of the four configurations below manually and independently against the same 140 Hermit cases (`core40` + `blind100`):
 
-    Molab gives an RTX PRO 6000 Blackwell (96 GB), 4 CPU, 32 GB RAM, and a 12 hour session. The machine has no public IP. The notebook is public. Molab keeps only files you upload from the sidebar, so a result file left on the session disk disappears with the session.
+    1. **`Qwen/Qwen3.5-0.8B` (base menu)** — menu prompt + JSON reply, thinking off.
+    2. **`qvac/BotPsy-0.8B` (QVAC menu)** — same menu prompt for a direct comparison against base Qwen3.5.
+    3. **`qvac/BotPsy-0.8B` + Hermit skills** — native tool calling with Hermit's 10 `firstWinSkills` schemas + thinking on.
+    4. **`nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16`** — bidirectional decision model (`pipeline("decision")`, ~17 GB BF16). Choice-only (no tool arguments); compared directly on `choice_correct` and per-choice probabilities.
 
-    Molab installs the PEP 723 dependencies in this file's header with `uv`. The cell below only installs or upgrades packages that are still missing, clones or updates `Abraham2106/hermit-evals`, and runs `evals/baseline.py` in bf16 on CUDA. Set `HF_TOKEN` (or `HUGGING_FACE_HUB_TOKEN`) and `HERMIT_EVALS_HF_REPO` in the environment to push results to a private Hugging Face dataset; never hardcode a token in the notebook.
+    Each run executes in its own subprocess so GPU VRAM is freed between models. Results are written under `/tmp/hermit-evals/evals/results/`. Use the **Compare** button at the bottom to build a side-by-side table across all completed runs, and optionally push them to a private Hugging Face dataset via `HF_TOKEN` and `HERMIT_EVALS_HF_REPO` (never hardcode tokens in this public notebook).
     """)
     return
 
@@ -155,53 +194,150 @@ def _(Path, mo, run_logged, shutil):
 
 @app.cell
 def _(mo):
-    dataset = mo.ui.dropdown(options=["all", "core40", "blind100"], value="all", label="Set")
+    dataset = mo.ui.dropdown(options=["all", "core40", "blind100"], value="all", label="Dataset")
     limit = mo.ui.number(start=0, stop=140, step=1, value=0, label="Limit (0 = all)")
-    run = mo.ui.run_button(label="Run baseline on GPU (bf16)")
-    mo.hstack([dataset, limit, run], align="end")
-    return dataset, limit, run
+    mo.hstack([dataset, limit], align="end")
+    return dataset, limit
 
 
 @app.cell
-def _(dataset, limit, mo, os, root, run, run_logged, sys, torch):
-    if not run.value:
-        _run_out = mo.md("Choose a set and press **Run baseline on GPU (bf16)**. Nothing has been generated yet.")
-    elif not torch.cuda.is_available():
-        _run_out = mo.callout(
-            mo.md("CUDA is not available in this kernel. Attach the GPU in Configure Resources and restart."),
-            kind="warn",
-        )
+def _(mo):
+    run_qwen = mo.ui.run_button(label="1. Run Qwen/Qwen3.5-0.8B (base menu)")
+    run_qwen
+    return (run_qwen,)
+
+
+@app.cell
+def _(dataset, limit, mo, root, run_eval_cmd, run_qwen, torch):
+    if not run_qwen.value:
+        _out = mo.md("Idle — press **1. Run Qwen/Qwen3.5-0.8B (base menu)** to run.")
     else:
-        _env = os.environ.copy()
-        _env.setdefault("HERMIT_USE_KERNELS", "0")
-        _env["PYTHONUNBUFFERED"] = "1"
-        _cmd = [
-            sys.executable,
+        _out = run_eval_cmd(
+            mo,
+            root,
             "evals/baseline.py",
-            "--set",
+            ["--model", "Qwen/Qwen3.5-0.8B", "--mode", "menu", "--run-name", "qwen3.5-0.8b_menu"],
+            "qwen3.5-0.8b_menu",
             dataset.value,
-            "--device",
-            "cuda",
-            "--results-dir",
-            "evals/results",
-        ]
-        if int(limit.value) > 0:
-            _cmd.extend(["--limit", str(int(limit.value))])
-        _code, _tail = run_logged(_cmd, cwd=root, env=_env)
-        _summary_path = root / "evals" / "results" / "Qwen_Qwen3.5-0.8B.summary.md"
-        if _code != 0:
-            _run_out = mo.callout(
-                mo.md(f"`baseline.py` failed (exit {_code}). Last lines:\n\n```\n{_tail}\n```"),
-                kind="danger",
-            )
-        elif not _summary_path.is_file():
-            _run_out = mo.callout(
-                mo.md(f"`baseline.py` finished but `{_summary_path.name}` is missing.\n\n```\n{_tail}\n```"),
-                kind="warn",
-            )
+            limit.value,
+            torch,
+        )
+    _out
+    return
+
+
+@app.cell
+def _(mo):
+    run_botpsy = mo.ui.run_button(label="2. Run qvac/BotPsy-0.8B (QVAC menu)")
+    run_botpsy
+    return (run_botpsy,)
+
+
+@app.cell
+def _(dataset, limit, mo, root, run_botpsy, run_eval_cmd, torch):
+    if not run_botpsy.value:
+        _out = mo.md("Idle — press **2. Run qvac/BotPsy-0.8B (QVAC menu)** to run.")
+    else:
+        _out = run_eval_cmd(
+            mo,
+            root,
+            "evals/baseline.py",
+            ["--model", "qvac/BotPsy-0.8B", "--mode", "menu", "--run-name", "botpsy-0.8b_menu"],
+            "botpsy-0.8b_menu",
+            dataset.value,
+            limit.value,
+            torch,
+        )
+    _out
+    return
+
+
+@app.cell
+def _(mo):
+    run_botpsy_skills = mo.ui.run_button(label="3. Run qvac/BotPsy-0.8B + Hermit skills (native tools + thinking)")
+    run_botpsy_skills
+    return (run_botpsy_skills,)
+
+
+@app.cell
+def _(dataset, limit, mo, root, run_botpsy_skills, run_eval_cmd, torch):
+    if not run_botpsy_skills.value:
+        _out = mo.md("Idle — press **3. Run qvac/BotPsy-0.8B + Hermit skills** to run.")
+    else:
+        _out = run_eval_cmd(
+            mo,
+            root,
+            "evals/baseline.py",
+            [
+                "--model",
+                "qvac/BotPsy-0.8B",
+                "--mode",
+                "hermit_skills",
+                "--run-name",
+                "botpsy-0.8b_hermit-skills",
+            ],
+            "botpsy-0.8b_hermit-skills",
+            dataset.value,
+            limit.value,
+            torch,
+        )
+    _out
+    return
+
+
+@app.cell
+def _(mo):
+    run_nemotron = mo.ui.run_button(label="4. Run NVIDIA Nemotron-3.5-Decision-8B-BF16 (choice-only)")
+    run_nemotron
+    return (run_nemotron,)
+
+
+@app.cell
+def _(dataset, limit, mo, root, run_eval_cmd, run_nemotron, torch):
+    if not run_nemotron.value:
+        _out = mo.md("Idle — press **4. Run NVIDIA Nemotron-3.5-Decision-8B-BF16 (choice-only)** to run.")
+    else:
+        _out = run_eval_cmd(
+            mo,
+            root,
+            "evals/nemotron_decision.py",
+            [
+                "--model",
+                "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16",
+                "--run-name",
+                "nemotron-3.5-decision-8b",
+            ],
+            "nemotron-3.5-decision-8b",
+            dataset.value,
+            limit.value,
+            torch,
+        )
+    _out
+    return
+
+
+@app.cell
+def _(mo):
+    compare_btn = mo.ui.run_button(label="Compare all completed runs")
+    compare_btn
+    return (compare_btn,)
+
+
+@app.cell
+def _(compare_btn, mo, root, run_logged, sys):
+    if not compare_btn.value:
+        _out = mo.md("Press **Compare all completed runs** after running one or more models above.")
+    else:
+        _code, _tail = run_logged(
+            [sys.executable, "evals/compare.py", "--results-dir", "evals/results"],
+            cwd=root,
+        )
+        _cmp_path = root / "evals" / "results" / "comparison.md"
+        if _code != 0 or not _cmp_path.is_file():
+            _out = mo.callout(mo.md(f"Comparison failed:\n\n```\n{_tail}\n```"), kind="warn")
         else:
-            _run_out = mo.md(_summary_path.read_text(encoding="utf-8"))
-    _run_out
+            _out = mo.md(_cmp_path.read_text(encoding="utf-8"))
+    _out
     return
 
 
@@ -229,8 +365,8 @@ def _(mo, os, root, upload):
                 ),
                 kind="warn",
             )
-        elif not any(_results.glob("*.summary.md")):
-            _upload_out = mo.md("There are no results yet. Run the baseline first.")
+        elif not any(_results.glob("*.jsonl")):
+            _upload_out = mo.md("There are no results yet. Run at least one model first.")
         else:
             from huggingface_hub import HfApi
 
