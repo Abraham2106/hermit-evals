@@ -28,4 +28,7 @@ These marimo notebooks implement the staged workflow in `docs/lora-plan.md` for 
 
 - **Packages:** Install dependencies from Molab's Package Panel (do not use `pip install` inside cells). Each notebook lists its exact package versions in the top PEP 723 header and intro cell.
 - **Secrets:** Set `HF_TOKEN` via Molab Secrets / environment variables only. Never paste tokens into notebook cells (Molab notebooks are public).
+- **HF Storage Bucket Sync (optional):** All three notebooks support automatic sync of `outputs/` to a private Hugging Face Storage Bucket so artifacts persist across Molab's 12 h / 90 min idle session resets:
+  - **Option A (`hf sync`):** set `HF_BUCKET_URI=hf://buckets/<namespace>/<bucket>` + `HF_TOKEN` in Molab Secrets.
+  - **Option B (`boto3` S3-compatible):** install `boto3` from the Package Panel and set `HF_S3_ENDPOINT=https://<namespace>.s3.hf.co`, `HF_S3_BUCKET=<bucket>`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY` in Molab Secrets.
 - **Outputs:** All model artifacts, JSONLs, and manifests write to `outputs/`, which is gitignored.
