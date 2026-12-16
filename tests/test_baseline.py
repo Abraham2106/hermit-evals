@@ -2,6 +2,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 from hermit_evals.load import load_cases, load_menu, repo_root
 from hermit_evals.score import reference_answer, score_case
 
@@ -121,23 +123,52 @@ def test_nemotron_decision_check_and_choice_scoring():
     assert nem.main(["--check", "--limit", "2"]) == 0
 
 
+def make_run(name, *, decision=False):
+    return [
+        {**{k: case[k] for k in ("id", "set", "language", "family")},
+         "run_name": name, "choice_correct": True, "correct": None if decision else True,
+         "latency_s": 0.2, "mode": "decision" if decision else "menu"}
+        for case in load_cases(repo_root(), "all")
+    ]
+
+
 def test_compare_combines_generative_and_choice_only_runs():
     cmp_mod = load_module("evals/compare.py", "hermit_compare")
-    runs = {
-        "qwen3.5-0.8b_menu": [
-            {"run_name": "qwen3.5-0.8b_menu", "model": "Qwen/Qwen3.5-0.8B", "mode": "menu", "set": "core40", "language": "es", "family": "time", "choice_correct": True, "correct": False, "latency_s": 0.9},
-            {"run_name": "qwen3.5-0.8b_menu", "model": "Qwen/Qwen3.5-0.8B", "mode": "menu", "set": "blind100", "language": "en", "family": "chat", "choice_correct": True, "correct": True, "latency_s": 0.8},
-        ],
-        "nemotron-3.5-decision-8b": [
-            {"run_name": "nemotron-3.5-decision-8b", "model": "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16", "mode": "decision", "set": "core40", "language": "es", "family": "time", "choice_correct": True, "correct": None, "latency_s": 0.2},
-            {"run_name": "nemotron-3.5-decision-8b", "model": "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16", "mode": "decision", "set": "blind100", "language": "en", "family": "chat", "choice_correct": False, "correct": None, "latency_s": 0.2},
-        ],
-    }
+    runs = {"base": make_run("base"), "judge": make_run("judge", decision=True)[::-1]}
     summary, md = cmp_mod.build_comparison(runs)
-    assert summary["nemotron-3.5-decision-8b"]["total"]["full_ok"] is None
-    assert "Choice accuracy (all models)" in md
-    assert "Full action accuracy (choice + arguments)" in md
-    assert "| `nemotron-3.5-decision-8b` | `decision` | — |" in md
+    assert summary["judge"]["total"]["full_ok"] is None
+    assert summary["base"]["total"]["full_ok"] == 140
+    assert "100.0% / —" in md and "100.0% / 100.0%" in md
+    assert "140 unique" in md and "executed **sequentially**" not in md
+
+
+@pytest.mark.parametrize("change", [
+    {"id": "unknown"}, {"id": None}, {"set": "blind100"}, {"choice_correct": "false"},
+    {"latency_s": float("nan")}, {"run_name": "other"}, {"correct": None},
+])
+def test_compare_rejects_bad_rows(change):
+    cmp_mod = load_module("evals/compare.py", "hermit_compare")
+    rows = make_run("run")
+    rows[0].update(change)
+    with pytest.raises(ValueError):
+        cmp_mod.build_comparison({"run": rows})
+
+
+def test_compare_cli_rejects_duplicates_and_partial_runs(tmp_path):
+    cmp_mod = load_module("evals/compare.py", "hermit_compare")
+    rows = make_run("run")
+    def write(name, data):
+        (tmp_path / name).write_text("".join(json.dumps(r) + "\n" for r in data))
+    argv = ["--results-dir", str(tmp_path)]
+    for invalid in ([], rows[:1], [rows[1], *rows[1:]]):
+        write("a.jsonl", invalid)
+        assert cmp_mod.main(argv) != 0
+    write("a.jsonl", rows)
+    write("b.jsonl", rows)
+    assert cmp_mod.main(argv) != 0
+    assert not (tmp_path / "comparison.md").exists()
+    write("b.jsonl", make_run("other"))
+    assert cmp_mod.main(argv) == 0
 
 
 def test_routes_and_normalizer_cover_all_140_cases():

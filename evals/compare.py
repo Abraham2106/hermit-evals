@@ -27,9 +27,14 @@ def load_runs(results_dir: Path) -> dict[str, list[dict[str, Any]]]:
         for line in path.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 rows.append(json.loads(line))
-        if rows:
-            name = rows[0].get("run_name") or path.stem
-            runs[name] = rows
+        if not rows or not all(isinstance(row, dict) for row in rows):
+            raise ValueError(f"{path.name}: expected nonempty JSONL of case objects")
+        name = rows[0].get("run_name") or path.stem
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"{path.name}: invalid run name")
+        if name in runs:
+            raise ValueError(f"duplicate run name: {name}")
+        runs[name] = rows
     return runs
 
 
@@ -84,9 +89,46 @@ def _fmt_ms(sec: float | None) -> str:
     return f"{sec * 1000:.0f}ms" if sec < 1.0 else f"{sec:.2f}s"
 
 
+def validate_run(name: str, rows: list[dict[str, Any]]) -> None:
+    """Only publish complete runs of this bank. Row order is immaterial."""
+    bank = {}
+    for split, n in (("core40", 40), ("blind100", 100)):
+        cases = json.loads((bank_root() / "data" / f"{split}.json").read_text(encoding="utf-8"))
+        if len(cases) != n or any(case["set"] != split for case in cases):
+            raise ValueError(f"invalid bank: {split}")
+        bank.update({case["id"]: case for case in cases})
+    if len(bank) != 140:
+        raise ValueError("expected 140 unique bank IDs")
+    seen = set()
+    for r in rows:
+        cid = r.get("id")
+        if not isinstance(cid, str) or cid not in bank:
+            raise ValueError(f"{name}: unknown or missing case ID {cid!r}")
+        if cid in seen:
+            raise ValueError(f"{name}: duplicate case ID {cid}")
+        seen.add(cid)
+        if r.get("run_name", name) != name:
+            raise ValueError(f"{name}: mixed run names at {cid}")
+        for key in ("set", "language", "family"):
+            if r.get(key) != bank[cid][key]:
+                raise ValueError(f"{name}: incorrect {key} for {cid}")
+        if not isinstance(r.get("choice_correct"), bool) or "correct" not in r:
+            raise ValueError(f"{name}: missing/invalid verdict at {cid}")
+        if r["correct"] is not None and not isinstance(r["correct"], bool):
+            raise ValueError(f"{name}: invalid full verdict at {cid}")
+        if (r["correct"] is None) != (rows[0]["correct"] is None):
+            raise ValueError(f"{name}: mixed full and choice-only scores")
+        latency = r.get("latency_s")
+        if type(latency) not in (float, int) or not math.isfinite(latency) or latency < 0:
+            raise ValueError(f"{name}: invalid latency at {cid}")
+    if seen != bank.keys():
+        raise ValueError(f"{name}: incomplete run ({len(seen)}/140); missing {sorted(bank.keys() - seen)[:5]}")
+
+
 def build_comparison(runs: dict[str, list[dict[str, Any]]]) -> tuple[dict[str, Any], str]:
     summary: dict[str, Any] = {}
     for name, rows in runs.items():
+        validate_run(name, rows)
         by_set = {s: _stats([r for r in rows if r.get("set") == s]) for s in ("core40", "blind100")}
         by_lang = {lang: _stats([r for r in rows if r.get("language") == lang]) for lang in ("en", "es")}
         families = sorted({r.get("family", "") for r in rows if r.get("family")})
@@ -108,9 +150,9 @@ def build_comparison(runs: dict[str, list[dict[str, Any]]]) -> tuple[dict[str, A
         }
 
     lines = [
-        "# Hermit Evals Comparison (Apples-to-Apples Inference Engineering)",
+        "# Hermit Evals Comparison",
         "",
-        "Every run shares the same 140 cases (`core40` + `blind100`), executed **sequentially** (1 model loaded at a time for exclusive GPU HBM bandwidth).",
+        "Verified: 140 unique cases per run (`core40` + `blind100`). Execution order and hardware isolation are not inferred from traces.",
         "",
         "## 1. Accuracy (Choice & Full Action)",
         "",
@@ -182,11 +224,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--results-dir", default=str(bank_root() / "results"))
     args = parser.parse_args(argv)
     results_dir = Path(args.results_dir)
-    runs = load_runs(results_dir)
-    if not runs:
-        print(f"No .jsonl runs found in {results_dir}", file=sys.stderr)
+    try:
+        runs = load_runs(results_dir)
+        if not runs:
+            raise ValueError(f"No .jsonl runs found in {results_dir}")
+        summary, md = build_comparison(runs)
+    except ValueError as exc:
+        print(f"Comparison rejected: {exc}", file=sys.stderr)
         return 1
-    summary, md = build_comparison(runs)
     md_path = results_dir / "comparison.md"
     json_path = results_dir / "comparison.json"
     md_path.write_text(md, encoding="utf-8")
