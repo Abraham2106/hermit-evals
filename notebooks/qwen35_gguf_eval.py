@@ -422,7 +422,7 @@ def _(
             dataset.value,
             limit.value,
             torch,
-            require_cuda=False,
+            require_cuda=True,
         )
     _out
     return

@@ -62,48 +62,91 @@ def find_free_port() -> int:
         return int(s.getsockname()[1])
 
 
-def ensure_llama_server() -> tuple[Path, dict[str, str]]:
-    env = os.environ.copy()
-    direct = shutil.which("llama-server")
-    if direct:
-        p = Path(direct)
-        env["LD_LIBRARY_PATH"] = f"{p.parent}:{env.get('LD_LIBRARY_PATH', '')}"
-        return p, env
+def _extract_archive(pkg: Path, dst: Path) -> None:
+    dst.mkdir(parents=True, exist_ok=True)
+    if str(pkg).endswith(".zip"):
+        with zipfile.ZipFile(pkg, "r") as zf:
+            zf.extractall(dst)
+        for f in dst.rglob("llama-*"):
+            f.chmod(0o755)
+    else:
+        with tarfile.open(pkg, "r:gz") as tf:
+            try:
+                tf.extractall(dst, filter="data")
+            except TypeError:
+                tf.extractall(dst)
 
-    bin_dir = Path("/tmp/llama-bin")
+
+def ensure_llama_server(use_cuda: bool) -> tuple[Path, dict[str, str]]:
+    env = os.environ.copy()
+    bin_dir = Path("/tmp/llama-bin-cuda" if use_cuda else "/tmp/llama-bin-cpu")
     existing = list(bin_dir.rglob("llama-server")) if bin_dir.exists() else []
     if not existing:
-        print("Downloading prebuilt llama.cpp Ubuntu x64 binaries (llama-server)...", flush=True)
+        mode_lbl = "CUDA" if use_cuda else "CPU"
+        print(f"Downloading prebuilt llama.cpp Ubuntu x64 {mode_lbl} binaries (llama-server)...", flush=True)
         req = urllib.request.Request(
             "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=15",
             headers={"User-Agent": "hermit-gguf-eval"},
         )
         rels = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
-        asset = next(
-            a
-            for rel in rels
-            for a in rel.get("assets", [])
-            if "bin-ubuntu-x64" in a["name"].lower()
-            and (a["name"].endswith(".tar.gz") or a["name"].endswith(".zip"))
-            and not any(g in a["name"].lower() for g in ("cuda", "vulkan", "rocm", "sycl"))
-        )
-        pkg = Path("/tmp") / asset["name"]
-        urllib.request.urlretrieve(asset["browser_download_url"], pkg)
-        bin_dir.mkdir(parents=True, exist_ok=True)
-        if str(pkg).endswith(".zip"):
-            with zipfile.ZipFile(pkg, "r") as zf:
-                zf.extractall(bin_dir)
-            for f in bin_dir.rglob("llama-*"):
-                f.chmod(0o755)
-        else:
-            with tarfile.open(pkg, "r:gz") as tf:
-                tf.extractall(bin_dir)
+        assets_to_fetch: list[dict[str, Any]] = []
+        for rel in rels:
+            rel_assets = rel.get("assets", [])
+            if use_cuda:
+                cuda_bins = [
+                    a
+                    for a in rel_assets
+                    if a["name"].lower().startswith("llama-")
+                    and "bin-ubuntu-cuda-" in a["name"].lower()
+                    and "x64" in a["name"].lower()
+                    and (a["name"].endswith(".tar.gz") or a["name"].endswith(".zip"))
+                ]
+                if not cuda_bins:
+                    continue
+                # Prefer CUDA 12.x for broad driver compatibility, else take first available CUDA build
+                chosen = next((a for a in cuda_bins if "cuda-12" in a["name"].lower()), cuda_bins[0])
+                assets_to_fetch.append(chosen)
+                # Also fetch matching bundled cudart runtime so system CUDA toolkit isn't required
+                suffix = chosen["name"][len("llama-") :]
+                cudart = next((a for a in rel_assets if a["name"] == f"cudart-llama-{suffix}"), None)
+                if cudart is not None:
+                    assets_to_fetch.append(cudart)
+                break
+            else:
+                cpu_bin = next(
+                    (
+                        a
+                        for a in rel_assets
+                        if a["name"].lower().startswith("llama-")
+                        and "bin-ubuntu-x64" in a["name"].lower()
+                        and (a["name"].endswith(".tar.gz") or a["name"].endswith(".zip"))
+                        and not any(g in a["name"].lower() for g in ("cuda", "vulkan", "rocm", "sycl", "openvino"))
+                    ),
+                    None,
+                )
+                if cpu_bin is not None:
+                    assets_to_fetch.append(cpu_bin)
+                    break
+
+        if not assets_to_fetch:
+            raise RuntimeError(f"No Ubuntu x64 {mode_lbl} llama.cpp release asset found")
+
+        for asset in assets_to_fetch:
+            pkg = Path("/tmp") / asset["name"]
+            if not pkg.is_file():
+                print(f"  -> {asset['name']} ({asset['size'] / (1024**2):.1f} MB)", flush=True)
+                urllib.request.urlretrieve(asset["browser_download_url"], pkg)
+            _extract_archive(pkg, bin_dir)
         existing = list(bin_dir.rglob("llama-server"))
 
     if not existing:
-        raise RuntimeError("llama-server binary not found after extraction")
+        raise RuntimeError(f"llama-server binary not found under {bin_dir}")
     srv = existing[0]
-    env["LD_LIBRARY_PATH"] = f"{srv.parent}:{env.get('LD_LIBRARY_PATH', '')}"
+    lib_dirs = sorted({str(p.parent) for p in bin_dir.rglob("*.so*")})
+    if str(srv.parent) not in lib_dirs:
+        lib_dirs.insert(0, str(srv.parent))
+    existing_ld = env.get("LD_LIBRARY_PATH", "")
+    env["LD_LIBRARY_PATH"] = ":".join([*lib_dirs, *([existing_ld] if existing_ld else [])])
     return srv, env
 
 
@@ -185,8 +228,9 @@ def run(args: argparse.Namespace) -> int:
     from transformers import AutoTokenizer
 
     t_start = time.perf_counter()
+    use_cuda = args.device.lower().startswith("cuda")
     gguf_file = ensure_gguf_file(args.gguf, args.hf_bucket)
-    srv_bin, srv_env = ensure_llama_server()
+    srv_bin, srv_env = ensure_llama_server(use_cuda=use_cuda)
     token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
     tokenizer = AutoTokenizer.from_pretrained(args.tokenizer, token=token)
 
@@ -210,10 +254,15 @@ def run(args: argparse.Namespace) -> int:
         "4096",
         "-np",
         "1",
+        "-ngl",
+        "99" if use_cuda else "0",
         "--reasoning-budget",
         "0",
     ]
-    print(f"Starting llama-server on {base_url} with {gguf_file.name}...", flush=True)
+    print(
+        f"Starting llama-server ({'CUDA -ngl 99' if use_cuda else 'CPU'}) on {base_url} with {gguf_file.name}...",
+        flush=True,
+    )
     proc = subprocess.Popen(
         srv_cmd,
         env=srv_env,
@@ -306,7 +355,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tokenizer", default="qvac/BotPsy-0.8B", help="HF tokenizer ID")
     parser.add_argument("--set", default="all", choices=["all", "core40", "blind100"])
     parser.add_argument("--limit", type=int, default=0)
-    parser.add_argument("--device", default="cpu", help="Accepted for CLI parity with baseline.py")
+    parser.add_argument("--device", default="cuda", help="cuda (default, -ngl 99) or cpu (-ngl 0)")
     parser.add_argument("--normalize", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--results-dir", default="evals/results")
     parser.add_argument("--run-name", default="botpsy-0.8b-lora_gguf-q4km")
