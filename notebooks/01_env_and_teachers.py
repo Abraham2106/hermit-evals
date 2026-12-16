@@ -27,18 +27,19 @@ def _():
 
     mo.md(
         """
-        # Notebook 1: Environment Check & Teacher/Decision Smoke Test (`nb1-v2-vllm-special-tokens`)
+        # Notebook 1: Environment Check & Teacher/Decision Smoke Test (`nb1-v3-arch-preflight`)
 
         **Molab Package Panel requirements** (install from the Package Panel, not `pip`):
         - `marimo>=0.26.1`, `torch>=2.8`, `transformers==5.27.1`, `accelerate>=1.1.0`, `huggingface-hub>=0.26`, `kernels>=0.19.1,<0.20`, `tiktoken`, `sentencepiece`
         - Primary serving engine: `vllm>=0.30.0` (in-process `vllm.LLM`, no HTTP server)
         - Fallback if `vllm` is unavailable on Molab: `llama-cpp-python>=0.3.8` (GGUF teachers) + `transformers`
 
-        **Verified Blackwell (sm_120) + CUDA 13 + chat-template fixes baked in:**
-        1. Sets `VLLM_USE_FLASHINFER_SAMPLER=0` **before importing `vllm`** to bypass the CUDA 13 wheel version-skew JIT crash (`vllm#44305`, `flashinfer#3493`) on Bolt.
-        2. Decodes teacher outputs with **`skip_special_tokens=False`** (in both vLLM and `transformers`) so Qwen4's `</think>` / `<tool_call>` and Bolt/Gemma-4's `<|channel>thought\n...<channel|>` / `<|tool_call>call:NAME{k:<|"|>v<|"|>}<tool_call|>` delimiters are preserved, stripped cleanly, and parsed into real tool calls with arguments.
-        3. Loads `Decision-8B-NVFP4` via **`vllm`** (`NemotronForDecision`, per NVIDIA's model card — `library_name: vllm`, no `trust_remote_code`, `max_num_batched_tokens=4096`); falls back **loudly** to batched `Decision-8B-BF16` (`transformers`) if `vllm` lacks `NemotronForDecision`.
-        4. Prints the full **VRAM budget before loading** (`0.55 + 0.21 + 0.12 ≈ 83.5 GB`, `~11 GB` free) and a clear **Engine Status** banner at the top of the run showing which engine each model used and why.
+        **Verified Blackwell (sm_120) + vLLM 0.30.0 architecture preflight + chat-template fixes:**
+        1. **vLLM `ModelRegistry` preflight before loading weights:** checks `ModelRegistry.get_supported_archs()` against each checkpoint's real architecture (`Qwen4MoeForConditionalGeneration`, `Gemma4ForConditionalGeneration`, `NemotronForDecision`) so unsupported architectures never crash inside vLLM's generic Transformers backend (`Layer 0 linear_attention`).
+        2. **Qwen4:** uses vLLM NVFP4 automatically when `Qwen4MoeForConditionalGeneration` is registered in vLLM; on `vllm 0.30.0` (which lacks it), falls back **loudly** to `Qwen/Qwen4-35B-A3B-FP8` in batched `transformers` (`AutoModelForImageTextToText`, `bs=4`) and frees VRAM cleanly before Bolt.
+        3. **Bolt:** `Gemma4ForConditionalGeneration` is native in `vllm 0.30.0`; runs on vLLM with `VLLM_USE_FLASHINFER_SAMPLER=0` (bypasses CUDA 13 FlashInfer sampler JIT crash `vllm#44305`).
+        4. **Decision:** uses vLLM NVFP4 when `NemotronForDecision` is registered in vLLM; on `vllm 0.30.0` (which lacks it), falls back **loudly** to batched `Decision-8B-BF16` via `transformers` `pipeline("decision")` (`bs=8`).
+        5. **Special tokens preserved (`skip_special_tokens=False`):** keeps Qwen4's `</think>` / `<tool_call>` and Bolt/Gemma-4's `<|channel>thought...<channel|>` / `<|tool_call>call:NAME{k:<|"|>v<|"|>}<tool_call|>` intact for clean thinking stripping and real tool-call argument extraction.
         """
     )
     return (mo,)
@@ -92,47 +93,49 @@ def _(Path, mo, os):
     # Must be set BEFORE importing vllm so EngineCore uses vLLM's native sampler instead of FlashInfer JIT.
     os.environ["VLLM_USE_FLASHINFER_SAMPLER"] = "0"
 
-    NB1_VERSION = "nb1-v2-vllm-special-tokens"
+    NB1_VERSION = "nb1-v3-arch-preflight"
 
     # === Configuration & Pinned Revisions (Manifest Variables) ===
     QWEN4_NVFP4_REPO = "nvidia/Qwen4-35B-A3B-NVFP4"
     QWEN4_FP8_REPO = "Qwen/Qwen4-35B-A3B-FP8"
-    QWEN4_USE_FP8 = False  # Primary: NVFP4 on vLLM (measured 46.88 GB weights on Blackwell)
+    QWEN4_ARCH = "Qwen4MoeForConditionalGeneration"
+    QWEN4_USE_FP8 = False  # Uses NVFP4 if vLLM natively supports Qwen4MoeForConditionalGeneration; else loud FP8 transformers fallback
     QWEN4_REVISION = "main"
 
     BOLT_REPO = "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16"
+    BOLT_ARCH = "Gemma4ForConditionalGeneration"
     BOLT_REVISION = "main"
-    BOLT_PREFER_VLLM = True  # Runs on vLLM with VLLM_USE_FLASHINFER_SAMPLER=0
+    BOLT_PREFER_VLLM = True  # Native in vLLM 0.30.0 (gemma4_mm) with VLLM_USE_FLASHINFER_SAMPLER=0
 
     DECISION_NVFP4_REPO = "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4"
     DECISION_BF16_REPO = "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16"
-    DECISION_USE_BF16 = False  # Primary: NVFP4 on vLLM (~7.09 GB weights); loud fallback to BF16 if unsupported
+    DECISION_ARCH = "NemotronForDecision"
+    DECISION_USE_BF16 = False  # Uses NVFP4 if vLLM natively supports NemotronForDecision; else loud BF16 transformers fallback
     DECISION_REVISION = "main"
 
     # Optional local GGUF paths used ONLY if vllm is unavailable and llama-cpp-python is installed
     QWEN4_GGUF_PATH = os.environ.get("QWEN4_GGUF_PATH", "")
     BOLT_GGUF_PATH = os.environ.get("BOLT_GGUF_PATH", "")
 
-    # VRAM budget tuned from measured RTX PRO 6000 Blackwell (94.97 GB total, 94.43 GB usable):
-    #   Qwen4 NVFP4 @ 0.55 (~52.2 GB: 46.9 GB weights + ~5.3 GB KV)
-    #   Bolt BF16   @ 0.21 (~19.9 GB: 15.5 GB weights + ~3.5 GB KV)
-    #   Decision NVFP4 @ 0.12 (~11.4 GB: 7.1 GB weights + ~4.3 GB overhead)
-    #   Total co-resident ≈ 83.5 GB used -> ~11.0 GB free headroom for inference!
-    CO_RESIDENT = True  # Set False to always run sequentially (load -> infer -> unload per model)
-    MIN_FREE_GB_FOR_CORESIDENT = 10.0  # Auto-switch to sequential if headroom drops below this
+    # VRAM budget & stage scheduling on RTX PRO 6000 Blackwell (94.97 GB total):
+    # - When all 3 are native vLLM NVFP4: co-resident (0.55 + 0.21 + 0.12 ≈ 83.5 GB used, ~11 GB free).
+    # - When Qwen4 or Decision uses transformers fallback: automatically runs sequentially (load -> infer -> del + empty_cache)
+    #   so each stage gets > 35-75 GB free VRAM headroom!
+    CO_RESIDENT = True
+    MIN_FREE_GB_FOR_CORESIDENT = 10.0
     QWEN4_GPU_MEM_UTIL = 0.55 if not QWEN4_USE_FP8 else 0.65
-    BOLT_GPU_MEM_UTIL = 0.21
+    BOLT_GPU_MEM_UTIL = 0.25  # Plenty of KV headroom when running natively on vLLM
     DECISION_GPU_MEM_UTIL = 0.12
     MAX_MODEL_LEN = 4096
-    VLLM_ENFORCE_EAGER = True  # Skip torch.compile + 51 CUDA graph captures for fast NB1 startup
+    VLLM_ENFORCE_EAGER = True  # Skip torch.compile + CUDA graph warmup for fast NB1 startup
 
     # Teacher thinking & sampling (thinking ON with low effort for Qwen4; traces stripped cleanly)
     TEACHER_REASONING_EFFORT = "low"  # Qwen4 chat_template supports xhigh/high/low/off
     TEACHER_THINKING_BUDGET = 384
-    TEACHER_MAX_TOKENS = 1024  # Enough headroom for concise reasoning + tool call JSON/XML
+    TEACHER_MAX_TOKENS = 1024  # Enough headroom for concise reasoning + tool call XML/JSON
     TEACHER_TEMPERATURE = 0.2
-    TRANSFORMERS_BATCH_SIZE = 4  # Used only if a teacher falls back to transformers
-    DECISION_PIPE_BATCH_SIZE = 8  # Used only if Decision falls back to transformers pipeline
+    TRANSFORMERS_BATCH_SIZE = 4  # Batched generation for transformers fallback
+    DECISION_PIPE_BATCH_SIZE = 8  # Batched scoring for transformers pipeline('decision') fallback
 
     # Decision agreement & tie-break thresholds (from docs/lora-plan.md)
     DECISION_AGREE_MIN_P = 0.50
@@ -154,6 +157,7 @@ def _(Path, mo, os):
         f"`VLLM_USE_FLASHINFER_SAMPLER`: `{os.environ.get('VLLM_USE_FLASHINFER_SAMPLER')}`"
     )
     return (
+        BOLT_ARCH,
         BOLT_GGUF_PATH,
         BOLT_GPU_MEM_UTIL,
         BOLT_PREFER_VLLM,
@@ -162,6 +166,7 @@ def _(Path, mo, os):
         CO_RESIDENT,
         CYCLIC_SHIFT_PROMPTS,
         DECISION_AGREE_MIN_P,
+        DECISION_ARCH,
         DECISION_BF16_REPO,
         DECISION_DISAGREE_MIN_P,
         DECISION_GPU_MEM_UTIL,
@@ -177,6 +182,7 @@ def _(Path, mo, os):
         MIN_FREE_GB_FOR_CORESIDENT,
         NB1_VERSION,
         OUTPUT_DIR,
+        QWEN4_ARCH,
         QWEN4_FP8_REPO,
         QWEN4_GGUF_PATH,
         QWEN4_GPU_MEM_UTIL,
@@ -194,10 +200,10 @@ def _(Path, mo, os):
 
 @app.cell
 def _(
-    BOLT_GPU_MEM_UTIL,
-    CO_RESIDENT,
-    DECISION_GPU_MEM_UTIL,
-    QWEN4_GPU_MEM_UTIL,
+    BOLT_ARCH,
+    DECISION_ARCH,
+    NB1_VERSION,
+    QWEN4_ARCH,
     importlib,
     mo,
     shutil,
@@ -234,7 +240,25 @@ def _(
             _gpu_name = _torch_env.cuda.get_device_name(0)
             _vram_gb = _torch_env.cuda.get_device_properties(0).total_memory / (1024**3)
 
+    # Lightweight CPU-only vLLM ModelRegistry preflight (zero weights loaded)
+    _vllm_archs: set[str] = set()
+    _preflight_err = ""
+    if _has_vllm:
+        try:
+            from vllm.model_executor.models import ModelRegistry
+
+            _vllm_archs = set(ModelRegistry.get_supported_archs())
+        except Exception as _exc:
+            _preflight_err = str(_exc)
+
+    vllm_native = {
+        "qwen4": QWEN4_ARCH in _vllm_archs,
+        "bolt": BOLT_ARCH in _vllm_archs,
+        "decision": DECISION_ARCH in _vllm_archs,
+    }
+
     env_info = {
+        "version": NB1_VERSION,
         "cuda_available": _cuda_ok,
         "gpu_name": _gpu_name,
         "vram_total_gb": round(_vram_gb, 2),
@@ -248,30 +272,47 @@ def _(
         "llama_cpp_binary": _llama_cli_ver,
         "has_vllm": _has_vllm,
         "has_llama_cpp": _has_llama_cpp,
+        "vllm_native": vllm_native,
+        "vllm_preflight_err": _preflight_err,
     }
 
-    _q_cap = round(_vram_gb * QWEN4_GPU_MEM_UTIL, 1)
-    _b_cap = round(_vram_gb * BOLT_GPU_MEM_UTIL, 1)
-    _d_cap = round(_vram_gb * DECISION_GPU_MEM_UTIL, 1)
-    _tot_cap = round(_q_cap + _b_cap + _d_cap, 1)
-    _free_est = round(max(0.0, _vram_gb - _tot_cap), 1)
+    _plan_rows = [
+        (
+            "qwen4",
+            QWEN4_ARCH,
+            "YES (vLLM NVFP4)" if vllm_native["qwen4"] else "NO -> loud fallback: `Qwen/Qwen4-35B-A3B-FP8` in batched `transformers` (~57.8 GB)",
+        ),
+        (
+            "bolt",
+            BOLT_ARCH,
+            "YES (vLLM BF16, `VLLM_USE_FLASHINFER_SAMPLER=0`)" if vllm_native["bolt"] else "NO -> loud fallback: batched `transformers` BF16",
+        ),
+        (
+            "decision",
+            DECISION_ARCH,
+            "YES (vLLM NVFP4)" if vllm_native["decision"] else "NO -> loud fallback: `Decision-8B-BF16` in batched `transformers` pipeline (~16 GB)",
+        ),
+    ]
+    _all_vllm = all(vllm_native.values())
+    _sched_note = (
+        "All 3 native in vLLM -> co-resident (~83.5 GB used, ~11 GB free)."
+        if _all_vllm
+        else "Not all 3 native in this vLLM build -> **sequential stage execution** (load -> infer -> unload + `empty_cache`) so every model gets > 35–75 GB free VRAM."
+    )
 
     mo.md(
         f"""
-        ### Environment & Planned VRAM Budget
+        ### Environment & vLLM `ModelRegistry` Preflight (`{NB1_VERSION}`)
         - **GPU:** `{env_info['gpu_name']}` ({env_info['vram_total_gb']} GB VRAM, CUDA `{env_info['cuda_version']}`)
-        - **Packages:** `torch={env_info['torch']}` | `transformers={env_info['transformers']}` | `accelerate={env_info['accelerate']}` | `vllm={env_info['vllm']}` | `flashinfer={env_info['flashinfer_python']}` | `llama-cpp-python={env_info['llama_cpp_python']}`
-        - **Mode:** `{'co-resident (auto-fallback to sequential if free VRAM < 10 GB)' if CO_RESIDENT else 'sequential (load -> infer -> unload per model)'}`
+        - **Packages:** `torch={env_info['torch']}` | `transformers={env_info['transformers']}` | `accelerate={env_info['accelerate']}` | `vllm={env_info['vllm']}` | `flashinfer={env_info['flashinfer_python']}`
+        - **Scheduling:** {_sched_note}
 
-        | Model | Target Engine | `gpu_memory_utilization` | Weights | Planned Cap |
-        | --- | --- | ---: | ---: | ---: |
-        | `nvidia/Qwen4-35B-A3B-NVFP4` | vLLM (text-only) | `{QWEN4_GPU_MEM_UTIL}` | ~46.9 GB | ~{_q_cap} GB |
-        | `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` | vLLM (`VLLM_USE_FLASHINFER_SAMPLER=0`) | `{BOLT_GPU_MEM_UTIL}` | ~15.5 GB | ~{_b_cap} GB |
-        | `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` | vLLM (`NemotronForDecision`) | `{DECISION_GPU_MEM_UTIL}` | ~7.1 GB | ~{_d_cap} GB |
-        | **Co-resident total / est. free headroom** | — | **`{round(QWEN4_GPU_MEM_UTIL + BOLT_GPU_MEM_UTIL + DECISION_GPU_MEM_UTIL, 2)}`** | **~69.5 GB** | **~{_tot_cap} GB used / ~{_free_est} GB free** |
+        | Model | `config.json` Architecture | Native in `vllm {env_info['vllm']}`? |
+        | --- | --- | --- |
         """
+        + "\n".join(f"| `{m}` | `{a}` | {s} |" for m, a, s in _plan_rows)
     )
-    return (env_info,)
+    return env_info, vllm_native
 
 
 @app.cell
@@ -440,9 +481,7 @@ def _(CANONICAL_ACTIONS, json, re):
         s = body.strip()
         if not s:
             return {}
-        # Fast path: replace <|"|> with JSON quotes and quote unquoted keys
         try:
-            # First handle <|"|> delimited strings safely by JSON-escaping their contents
             def _esc(m: re.Match) -> str:
                 return json.dumps(m.group(1), ensure_ascii=False)
 
@@ -453,7 +492,6 @@ def _(CANONICAL_ACTIONS, json, re):
                 return parsed
         except Exception:
             pass
-        # Fallback for stripped <|"|> delimiters (e.g. end:2026-10-19T10:30:00,title:Turno...)
         out: dict = {}
         matches = list(re.finditer(r"(?:^|,)\s*([A-Za-z_][A-Za-z0-9_]*)\s*:", s))
         for i, m in enumerate(matches):
@@ -497,26 +535,22 @@ def _(CANONICAL_ACTIONS, json, re):
     def parse_teacher_reply(raw: str) -> tuple[str, dict, str]:
         """Parse action + args from Qwen4 XML/JSON or Bolt/Gemma-4 tool call after stripping thinking."""
         clean = strip_thinking(raw)
-        # 1. Bolt / Gemma-4 native <|tool_call>call:NAME{...}<tool_call|>
         gm = _GEMMA_CALL.search(clean)
         if gm:
             gname = gm.group(1).strip()
             if gname in CANONICAL_ACTIONS:
                 return gname, _parse_gemma4_args(gm.group(2)), clean
-        # 2. Qwen4 native <tool_call>...</tool_call>
         block = _TOOL_BLOCK.search(clean)
         if block:
             name, args = _parse_qwen_tool_inner(block.group(1).strip())
             if name:
                 return name, args, clean
-        # 3. Belt-and-suspenders: bare <function=NAME> or bare call:NAME{...}
         name, args = _parse_qwen_tool_inner(clean)
         if name:
             return name, args, clean
         bm = _BARE_GEMMA_CALL.search(clean)
         if bm and bm.group(1).strip() in CANONICAL_ACTIONS:
             return bm.group(1).strip(), _parse_gemma4_args(bm.group(2)), clean
-        # 4. Plain-text reply: distinguish ask_user vs respond (ONLY on post-thinking text)
         if _ASK_MARK.search(clean):
             return "ask_user", {}, clean
         return "respond", {}, clean
@@ -545,6 +579,7 @@ def _(CANONICAL_ACTIONS, json, re):
 
 @app.cell
 def _(
+    BOLT_ARCH,
     BOLT_GGUF_PATH,
     BOLT_GPU_MEM_UTIL,
     BOLT_PREFER_VLLM,
@@ -553,6 +588,7 @@ def _(
     CO_RESIDENT,
     CYCLIC_SHIFT_PROMPTS,
     DECISION_AGREE_MIN_P,
+    DECISION_ARCH,
     DECISION_BF16_REPO,
     DECISION_CRITERIA,
     DECISION_DISAGREE_MIN_P,
@@ -567,6 +603,7 @@ def _(
     MAX_MODEL_LEN,
     MIN_FREE_GB_FOR_CORESIDENT,
     NB1_VERSION,
+    QWEN4_ARCH,
     QWEN4_FP8_REPO,
     QWEN4_GGUF_PATH,
     QWEN4_GPU_MEM_UTIL,
@@ -589,6 +626,7 @@ def _(
     mo,
     parse_teacher_reply,
     time,
+    vllm_native,
 ):
     mo.stop(
         not env_info["cuda_available"],
@@ -614,14 +652,15 @@ def _(
         print(f"[VRAM] {label}: used={used_gb:.2f} GB, torch_alloc={alloc_gb:.2f} GB, free={free_gb:.2f} GB", flush=True)
         return {"label": label, "used_gb": round(used_gb, 2), "free_gb": round(free_gb, 2), "torch_alloc_gb": round(alloc_gb, 2)}
 
-    def _free_gpu(obj_list: list) -> None:
-        for obj in obj_list:
-            try:
-                if hasattr(obj, "llm_engine"):
-                    del obj.llm_engine
-            except Exception:
-                pass
-        obj_list.clear()
+    def _release_engine(engine) -> None:
+        if engine is None:
+            return
+        try:
+            if hasattr(engine, "llm_engine"):
+                del engine.llm_engine
+        except Exception:
+            pass
+        del engine
         gc.collect()
         torch.cuda.empty_cache()
 
@@ -645,6 +684,12 @@ def _(
             kw.pop("language_model_only", None)
             kw["limit_mm_per_prompt"] = {"image": 0, "video": 0, "audio": 0}
             return LLM(**kw)
+
+    def _load_qwen4_tokenizer(repo_id: str):
+        try:
+            return AutoTokenizer.from_pretrained(repo_id, revision=QWEN4_REVISION, subfolder="tokenizer-compat", token=HF_TOKEN)
+        except Exception:
+            return AutoTokenizer.from_pretrained(repo_id, revision=QWEN4_REVISION, trust_remote_code=True, token=HF_TOKEN)
 
     def _build_messages(item: dict) -> list[dict]:
         msgs = [{"role": "system", "content": build_full_system_prompt(item["lang"], SYNTHETIC_CLOCK)}]
@@ -673,7 +718,6 @@ def _(
         if backend_label.startswith("vllm"):
             from vllm import SamplingParams
 
-            # CRITICAL: skip_special_tokens=False preserves </think>, <tool_call>, <|channel>, <|tool_call>, <|"|>
             sp = SamplingParams(
                 temperature=TEACHER_TEMPERATURE,
                 max_tokens=TEACHER_MAX_TOKENS,
@@ -684,7 +728,6 @@ def _(
             for text in rendered:
                 outputs.append(engine(text, max_tokens=TEACHER_MAX_TOKENS, temperature=TEACHER_TEMPERATURE)["choices"][0]["text"])
         else:
-            # Batched transformers fallback with left-padding and skip_special_tokens=False
             tokenizer.padding_side = "left"
             if tokenizer.pad_token_id is None and tokenizer.eos_token_id is not None:
                 tokenizer.pad_token_id = tokenizer.eos_token_id
@@ -704,7 +747,6 @@ def _(
         return outputs, round(time.perf_counter() - t0, 2)
 
     def _make_vllm_decision_scorer(repo_id: str, rev: str, mem_util: float):
-        """Load NemotronForDecision (NVFP4) in vLLM per NVIDIA model card + vllm#69723 and score via DecisionConfig."""
         from transformers.decision import DecisionConfig, label_token_ids
         from vllm import LLM, SamplingParams
         from vllm.inputs import TokensPrompt
@@ -749,54 +791,73 @@ def _(
 
         return dec_llm, _score_batch
 
-    print(f"=== {NB1_VERSION} | Starting 3-model smoke run (vLLM primary) ===", flush=True)
+    # Sequential execution is required whenever Qwen4 or Decision is not native in vLLM
+    _sequential_mode = (not CO_RESIDENT) or (not all(vllm_native.values()))
+    print(f"=== {NB1_VERSION} | Starting 3-model smoke run (sequential={_sequential_mode}) ===", flush=True)
     vram_log = [_vram_gb("before_loads")]
     load_timings: dict[str, float] = {}
     backends_used: dict[str, str] = {}
     engine_reasons: dict[str, str] = {}
     loud_warnings: list[str] = []
-    live_engines: list = []
 
-    # --- Stage 1: Qwen4-35B-A3B (NVFP4 on vLLM primary) ---
+    # --- Stage 1: Qwen4-35B-A3B ---
     qwen4_repo = QWEN4_FP8_REPO if QWEN4_USE_FP8 else QWEN4_NVFP4_REPO
     _t0 = time.perf_counter()
-    try:
-        qwen4_tokenizer = AutoTokenizer.from_pretrained(qwen4_repo, revision=QWEN4_REVISION, subfolder="tokenizer-compat", token=HF_TOKEN)
-    except Exception:
-        qwen4_tokenizer = AutoTokenizer.from_pretrained(qwen4_repo, revision=QWEN4_REVISION, trust_remote_code=True, token=HF_TOKEN)
-
-    if env_info["has_vllm"]:
+    qwen4_engine = None
+    if env_info["has_vllm"] and vllm_native["qwen4"]:
+        qwen4_tokenizer = _load_qwen4_tokenizer(qwen4_repo)
         qwen4_engine = _load_vllm_text_only(qwen4_repo, QWEN4_REVISION, QWEN4_GPU_MEM_UTIL)
         backends_used["qwen4"] = f"vllm ({'FP8' if QWEN4_USE_FP8 else 'NVFP4'}, util={QWEN4_GPU_MEM_UTIL})"
-        engine_reasons["qwen4"] = "primary vLLM path"
-    elif env_info["has_llama_cpp"] and QWEN4_GGUF_PATH:
+        engine_reasons["qwen4"] = f"native {QWEN4_ARCH} in vLLM {env_info['vllm']}"
+    elif (not env_info["has_vllm"]) and env_info["has_llama_cpp"] and QWEN4_GGUF_PATH:
         from llama_cpp import Llama
 
+        qwen4_tokenizer = _load_qwen4_tokenizer(qwen4_repo)
         qwen4_engine = Llama(model_path=QWEN4_GGUF_PATH, n_gpu_layers=-1, n_ctx=MAX_MODEL_LEN, verbose=False)
         backends_used["qwen4"] = f"llama-cpp-python fallback ({QWEN4_GGUF_PATH})"
         engine_reasons["qwen4"] = "vLLM not installed"
-        loud_warnings.append(f"[LOUD FALLBACK] Qwen4 loaded via llama-cpp-python ({QWEN4_GGUF_PATH}) because vLLM is not installed.")
+        loud_warnings.append(f"[LOUD FALLBACK] Qwen4 loaded via llama-cpp-python ({QWEN4_GGUF_PATH}).")
     else:
-        mo.stop(True, mo.callout(mo.md("Install `vllm` (or `llama-cpp-python` + `QWEN4_GGUF_PATH`) in Molab Package Panel."), kind="danger"))
+        _msg = (
+            f"[LOUD FALLBACK] vLLM {env_info['vllm']} ModelRegistry lacks native `{QWEN4_ARCH}` "
+            f"(generic Transformers backend fails on `linear_attention`); loading `{QWEN4_FP8_REPO}` "
+            f"directly in batched `transformers` (bs={TRANSFORMERS_BATCH_SIZE})."
+        )
+        print(_msg, flush=True)
+        loud_warnings.append(_msg)
+        qwen4_repo = QWEN4_FP8_REPO
+        qwen4_tokenizer = _load_qwen4_tokenizer(qwen4_repo)
+        _q_loader = _AutoVLM if _AutoVLM is not None else AutoModelForCausalLM
+        try:
+            qwen4_engine = _q_loader.from_pretrained(
+                qwen4_repo, revision=QWEN4_REVISION, device_map="auto", trust_remote_code=True, token=HF_TOKEN
+            ).eval()
+        except Exception:
+            qwen4_engine = AutoModelForCausalLM.from_pretrained(
+                qwen4_repo, revision=QWEN4_REVISION, device_map="auto", trust_remote_code=True, token=HF_TOKEN
+            ).eval()
+        backends_used["qwen4"] = f"transformers FP8 batched ({type(qwen4_engine).__name__}, bs={TRANSFORMERS_BATCH_SIZE})"
+        engine_reasons["qwen4"] = f"vLLM {env_info['vllm']} lacks `{QWEN4_ARCH}` (preflight skipped crash)"
+
     load_timings["qwen4_s"] = round(time.perf_counter() - _t0, 2)
     print(f"[ENGINE] qwen4 -> {backends_used['qwen4']} ({engine_reasons['qwen4']})", flush=True)
     vram_log.append(_vram_gb("after_qwen4"))
-    live_engines.append(qwen4_engine)
 
     qwen4_raw, qwen4_infer_s = _run_teacher(qwen4_engine, qwen4_tokenizer, backends_used["qwen4"], SMOKE_PROMPTS, use_effort=True)
-    if not CO_RESIDENT:
-        _free_gpu(live_engines)
+    if _sequential_mode:
+        _release_engine(qwen4_engine)
+        qwen4_engine = None
         vram_log.append(_vram_gb("after_qwen4_unload"))
 
-    # --- Stage 2: Bolt-E4B-BF16 (vLLM with VLLM_USE_FLASHINFER_SAMPLER=0 primary) ---
+    # --- Stage 2: Bolt-E4B-BF16 (native Gemma4ForConditionalGeneration in vLLM 0.30.0) ---
     _t0 = time.perf_counter()
     bolt_tokenizer = AutoTokenizer.from_pretrained(BOLT_REPO, revision=BOLT_REVISION, trust_remote_code=True, token=HF_TOKEN)
     bolt_engine = None
-    if env_info["has_vllm"] and BOLT_PREFER_VLLM:
+    if env_info["has_vllm"] and BOLT_PREFER_VLLM and vllm_native["bolt"]:
         try:
             bolt_engine = _load_vllm_text_only(BOLT_REPO, BOLT_REVISION, BOLT_GPU_MEM_UTIL, dtype="bfloat16")
-            backends_used["bolt"] = f"vllm (BF16, util={BOLT_GPU_MEM_UTIL}, flashinfer_sampler=0)"
-            engine_reasons["bolt"] = "primary vLLM path (VLLM_USE_FLASHINFER_SAMPLER=0)"
+            backends_used["bolt"] = f"vllm native {BOLT_ARCH} (BF16, util={BOLT_GPU_MEM_UTIL}, flashinfer_sampler=0)"
+            engine_reasons["bolt"] = f"native `{BOLT_ARCH}` in vLLM {env_info['vllm']}"
         except Exception as _bolt_err:
             _msg = f"[LOUD FALLBACK] Bolt vLLM failed ({_bolt_err}); falling back to batched transformers BF16."
             print(_msg, flush=True)
@@ -814,44 +875,46 @@ def _(
             bolt_engine = _loader.from_pretrained(
                 BOLT_REPO, revision=BOLT_REVISION, dtype=torch.bfloat16, device_map="auto", trust_remote_code=True, token=HF_TOKEN
             ).eval()
-            backends_used["bolt"] = f"transformers batched (BF16 LOUD FALLBACK, bs={TRANSFORMERS_BATCH_SIZE})"
-            engine_reasons.setdefault("bolt", "BOLT_PREFER_VLLM=False or vLLM unavailable")
+            backends_used["bolt"] = f"transformers BF16 batched ({type(bolt_engine).__name__}, bs={TRANSFORMERS_BATCH_SIZE})"
+            engine_reasons.setdefault("bolt", f"vLLM lacks `{BOLT_ARCH}` or BOLT_PREFER_VLLM=False")
+
     load_timings["bolt_s"] = round(time.perf_counter() - _t0, 2)
     print(f"[ENGINE] bolt -> {backends_used['bolt']} ({engine_reasons['bolt']})", flush=True)
     vram_log.append(_vram_gb("after_bolt"))
-    live_engines.append(bolt_engine)
 
     bolt_raw, bolt_infer_s = _run_teacher(bolt_engine, bolt_tokenizer, backends_used["bolt"], SMOKE_PROMPTS, use_effort=False)
-
-    # Check free VRAM before loading Decision: unload teachers automatically if headroom is too tight
-    _free_now = _vram_gb("pre_decision_check")["free_gb"]
-    _need_gb = 14.0 if (not DECISION_USE_BF16 and env_info["has_vllm"]) else 22.0
-    if (not CO_RESIDENT) or (_free_now < max(_need_gb, MIN_FREE_GB_FOR_CORESIDENT)):
-        if CO_RESIDENT and _free_now < max(_need_gb, MIN_FREE_GB_FOR_CORESIDENT):
-            _msg = f"[LOUD FALLBACK] Only {_free_now:.1f} GB VRAM free before Decision (need >= {_need_gb:.1f} GB) -> unloading teachers for sequential Decision scoring."
-            print(_msg, flush=True)
-            loud_warnings.append(_msg)
-        _free_gpu(live_engines)
+    if _sequential_mode or (_vram_gb("pre_decision_check")["free_gb"] < MIN_FREE_GB_FOR_CORESIDENT):
+        _release_engine(bolt_engine)
+        bolt_engine = None
+        if qwen4_engine is not None:
+            _release_engine(qwen4_engine)
+            qwen4_engine = None
         vram_log.append(_vram_gb("after_teachers_unload"))
 
-    # --- Stage 3: Decision-8B (NVFP4 on vLLM primary; loud fallback to batched BF16 on transformers) ---
+    # --- Stage 3: Decision-8B ---
     decision_repo = DECISION_BF16_REPO if DECISION_USE_BF16 else DECISION_NVFP4_REPO
     _t0 = time.perf_counter()
     decision_scorer_batch = None
     decision_engine = None
-    if (not DECISION_USE_BF16) and env_info["has_vllm"]:
+    if (not DECISION_USE_BF16) and env_info["has_vllm"] and vllm_native["decision"]:
         try:
             decision_engine, decision_scorer_batch = _make_vllm_decision_scorer(decision_repo, DECISION_REVISION, DECISION_GPU_MEM_UTIL)
-            backends_used["decision"] = f"vllm NemotronForDecision (NVFP4, util={DECISION_GPU_MEM_UTIL}, accuracy mode)"
-            engine_reasons["decision"] = "primary vLLM NemotronForDecision path"
+            backends_used["decision"] = f"vllm native {DECISION_ARCH} (NVFP4, util={DECISION_GPU_MEM_UTIL})"
+            engine_reasons["decision"] = f"native `{DECISION_ARCH}` in vLLM {env_info['vllm']}"
         except Exception as _dec_vllm_err:
-            _msg = f"[LOUD FALLBACK] Decision NVFP4 on vLLM failed ({_dec_vllm_err}); unloading teachers if needed and falling back to {DECISION_BF16_REPO} via batched transformers."
+            _msg = f"[LOUD FALLBACK] Decision NVFP4 on vLLM failed ({_dec_vllm_err}); falling back to batched `{DECISION_BF16_REPO}`."
             print(_msg, flush=True)
             loud_warnings.append(_msg)
             engine_reasons["decision"] = f"vLLM failed: {_dec_vllm_err}"
-            if live_engines:
-                _free_gpu(live_engines)
-                vram_log.append(_vram_gb("after_fallback_unload"))
+    elif (not DECISION_USE_BF16) and env_info["has_vllm"] and (not vllm_native["decision"]):
+        _msg = (
+            f"[LOUD FALLBACK] vLLM {env_info['vllm']} ModelRegistry lacks native `{DECISION_ARCH}`; "
+            f"loading `{DECISION_BF16_REPO}` directly in batched `transformers` pipeline('decision') (bs={DECISION_PIPE_BATCH_SIZE})."
+        )
+        print(_msg, flush=True)
+        loud_warnings.append(_msg)
+        engine_reasons["decision"] = f"vLLM {env_info['vllm']} lacks `{DECISION_ARCH}` (preflight skipped)"
+
     if decision_scorer_batch is None:
         decision_repo = DECISION_BF16_REPO
         _pipe = pipeline(
@@ -865,12 +928,12 @@ def _(
         )
         decision_engine = _pipe
         decision_scorer_batch = lambda reqs: _pipe(reqs, batch_size=DECISION_PIPE_BATCH_SIZE)
-        backends_used["decision"] = f"transformers pipeline('decision') batched (BF16 LOUD FALLBACK, bs={DECISION_PIPE_BATCH_SIZE})"
+        backends_used["decision"] = f"transformers pipeline('decision') BF16 batched ({type(_pipe.model).__name__}, bs={DECISION_PIPE_BATCH_SIZE})"
         engine_reasons.setdefault("decision", "DECISION_USE_BF16=True or vLLM unavailable")
+
     load_timings["decision_s"] = round(time.perf_counter() - _t0, 2)
     print(f"[ENGINE] decision -> {backends_used['decision']} ({engine_reasons['decision']})", flush=True)
     vram_log.append(_vram_gb("after_decision"))
-    live_engines.append(decision_engine)
 
     # Batched scoring of all 20 prompts + agreement rule
     _t0_dec = time.perf_counter()
@@ -995,7 +1058,7 @@ def _(
     ]
     _kept_n = sum(1 for r in smoke_rows if r["status"] == "kept")
     _warn_block = (
-        mo.callout(mo.md("**Fallbacks / Warnings:**\n" + "\n".join(f"- {w}" for w in loud_warnings)), kind="warn")
+        mo.callout(mo.md("**Loud Fallbacks / Preflight Notes:**\n" + "\n".join(f"- {w}" for w in loud_warnings)), kind="warn")
         if loud_warnings
         else mo.callout(mo.md("**All 3 models ran on primary vLLM paths — zero fallbacks triggered.**"), kind="success")
     )
