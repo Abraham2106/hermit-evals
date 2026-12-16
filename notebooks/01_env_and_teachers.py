@@ -8,6 +8,8 @@
 #     "huggingface-hub>=0.26",
 #     "kernels>=0.19.1,<0.20",
 #     "vllm>=0.10.0",
+#     "tiktoken",
+#     "sentencepiece",
 # ]
 # [tool.marimo.runtime]
 # dotenv = [".env"]
@@ -28,7 +30,7 @@ def _():
         # Notebook 1: Environment Check & Teacher/Decision Smoke Test
 
         **Molab Package Panel requirements** (install from the Package Panel, not `pip`):
-        - `marimo>=0.26.1`, `torch>=2.8`, `transformers==5.27.1`, `accelerate>=1.1.0`, `huggingface-hub>=0.26`, `kernels>=0.19.1,<0.20`
+        - `marimo>=0.26.1`, `torch>=2.8`, `transformers==5.27.1`, `accelerate>=1.1.0`, `huggingface-hub>=0.26`, `kernels>=0.19.1,<0.20`, `tiktoken`, `sentencepiece`
         - Primary serving engine: `vllm>=0.10.0` (in-process `vllm.LLM`, no HTTP server)
         - Fallback if `vllm` is unavailable on Molab: `llama-cpp-python>=0.3.8` (GGUF teachers) + `transformers` for Bolt/Decision
 
@@ -556,7 +558,15 @@ def _(
     qwen4_repo = QWEN4_FP8_REPO if QWEN4_USE_FP8 else QWEN4_NVFP4_REPO
     _t0 = time.perf_counter()
     qwen4_engine = None
-    qwen4_tokenizer = AutoTokenizer.from_pretrained(qwen4_repo, revision=QWEN4_REVISION, token=HF_TOKEN)
+    try:
+        qwen4_tokenizer = AutoTokenizer.from_pretrained(
+            qwen4_repo, revision=QWEN4_REVISION, trust_remote_code=True, token=HF_TOKEN
+        )
+    except (ImportError, ValueError) as _tok_err:
+        print(f"[FALLBACK] Qwen4 primary tokenizer failed ({_tok_err}); retrying subfolder='tokenizer-compat'.", flush=True)
+        qwen4_tokenizer = AutoTokenizer.from_pretrained(
+            qwen4_repo, revision=QWEN4_REVISION, subfolder="tokenizer-compat", token=HF_TOKEN
+        )
     if env_info["has_vllm"]:
         from vllm import LLM
 
