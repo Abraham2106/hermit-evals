@@ -110,6 +110,7 @@ def _(Path, mo, os):
     QWEN4_GPU_MEM_UTIL = 0.62 if not QWEN4_USE_FP8 else 0.72
     BOLT_GPU_MEM_UTIL = 0.22
     MAX_MODEL_LEN = 4096
+    VLLM_ENFORCE_EAGER = True  # Skip torch.compile + 51 CUDA graph captures for fast NB1 startup
 
     # Teacher thinking budget & sampling (thinking ON for teachers only; traces discarded)
     TEACHER_THINKING_BUDGET = 384
@@ -162,6 +163,7 @@ def _(Path, mo, os):
         TEACHER_MAX_TOKENS,
         TEACHER_TEMPERATURE,
         TEACHER_THINKING_BUDGET,
+        VLLM_ENFORCE_EAGER,
     )
 
 
@@ -531,6 +533,7 @@ def _(
     QWEN4_NVFP4_REPO,
     QWEN4_REVISION,
     QWEN4_USE_FP8,
+    VLLM_ENFORCE_EAGER,
     env_info,
     mo,
     time,
@@ -562,6 +565,7 @@ def _(
             "max_model_len": MAX_MODEL_LEN,
             "trust_remote_code": True,
             "language_model_only": True,
+            "enforce_eager": VLLM_ENFORCE_EAGER,
         }
         if dtype:
             kw["dtype"] = dtype
