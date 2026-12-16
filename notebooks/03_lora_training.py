@@ -459,12 +459,20 @@ def _(
         base.config.use_cache = False
         base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 
+        _target_suffixes = tuple(TARGET_MODULES)
+        _resolved_targets = [
+            name
+            for name, mod in base.named_modules()
+            if isinstance(mod, torch.nn.Linear)
+            and name.endswith(_target_suffixes)
+            and not any(bad in name for bad in ("vision", "visual", "embed_tokens", "lm_head"))
+        ]
+        assert _resolved_targets, "No text-decoder linear modules matched TARGET_MODULES!"
         cfg = LoraConfig(
             r=r,
             lora_alpha=alpha,
             lora_dropout=LORA_DROPOUT,
-            target_modules=TARGET_MODULES,
-            exclude_modules=r".*(vision|visual|embed_tokens|lm_head).*",
+            target_modules=_resolved_targets,
             bias="none",
             task_type="CAUSAL_LM",
         )
