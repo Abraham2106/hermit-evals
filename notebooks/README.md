@@ -2,6 +2,8 @@
 
 These marimo notebooks implement the staged workflow in `docs/lora-plan.md` for Molab's RTX PRO 6000 Blackwell (96 GB VRAM) runtime.
 
+**For the two-arm evaluation only:** [04_official_ab.py](04_official_ab.py) uses [separate setup instructions](../docs/official-ab.md). It does not require training, vLLM, or bucket credentials.
+
 ## Execution Order
 
 1. **`01_env_and_teachers.py` — Environment & Teacher/Decision Smoke Test**

@@ -12,3 +12,6 @@ dist/
 .pytest_cache/
 evals/results/*
 !evals/results/.gitkeep
+
+__marimo__/
+evals/results_fair/
