@@ -27,7 +27,7 @@ def _():
 
     mo.md(
         """
-        # Notebook 1: Environment Check & Teacher/Decision Smoke Test (`nb1-v3-arch-preflight`)
+        # Notebook 1: Environment Check & Teacher/Decision Smoke Test (`nb1-v4-clean-unload-dec-bs1`)
 
         **Molab Package Panel requirements** (install from the Package Panel, not `pip`):
         - `marimo>=0.26.1`, `torch>=2.8`, `transformers==5.27.1`, `accelerate>=1.1.0`, `huggingface-hub>=0.26`, `kernels>=0.19.1,<0.20`, `tiktoken`, `sentencepiece`
@@ -93,7 +93,7 @@ def _(Path, mo, os):
     # Must be set BEFORE importing vllm so EngineCore uses vLLM's native sampler instead of FlashInfer JIT.
     os.environ["VLLM_USE_FLASHINFER_SAMPLER"] = "0"
 
-    NB1_VERSION = "nb1-v3-arch-preflight"
+    NB1_VERSION = "nb1-v4-clean-unload-dec-bs1"
 
     # === Configuration & Pinned Revisions (Manifest Variables) ===
     QWEN4_NVFP4_REPO = "nvidia/Qwen4-35B-A3B-NVFP4"
@@ -135,7 +135,7 @@ def _(Path, mo, os):
     TEACHER_MAX_TOKENS = 1024  # Enough headroom for concise reasoning + tool call XML/JSON
     TEACHER_TEMPERATURE = 0.2
     TRANSFORMERS_BATCH_SIZE = 4  # Batched generation for transformers fallback
-    DECISION_PIPE_BATCH_SIZE = 8  # Batched scoring for transformers pipeline('decision') fallback
+    DECISION_PIPE_BATCH_SIZE = 1  # DecisionPipeline._forward in transformers 5.27.1 does not support batch_size > 1 (no pad_token; avoids score corruption)
 
     # Decision agreement & tie-break thresholds (from docs/lora-plan.md)
     DECISION_AGREE_MIN_P = 0.50
@@ -649,20 +649,41 @@ def _(
         used_gb = (total_b - free_b) / (1024**3)
         free_gb = free_b / (1024**3)
         alloc_gb = torch.cuda.memory_allocated() / (1024**3)
-        print(f"[VRAM] {label}: used={used_gb:.2f} GB, torch_alloc={alloc_gb:.2f} GB, free={free_gb:.2f} GB", flush=True)
-        return {"label": label, "used_gb": round(used_gb, 2), "free_gb": round(free_gb, 2), "torch_alloc_gb": round(alloc_gb, 2)}
+        res_gb = torch.cuda.memory_reserved() / (1024**3)
+        print(
+            f"[VRAM] {label}: used={used_gb:.2f} GB, torch_alloc={alloc_gb:.2f} GB, torch_reserved={res_gb:.2f} GB, free={free_gb:.2f} GB",
+            flush=True,
+        )
+        return {
+            "label": label,
+            "used_gb": round(used_gb, 2),
+            "free_gb": round(free_gb, 2),
+            "torch_alloc_gb": round(alloc_gb, 2),
+            "torch_reserved_gb": round(res_gb, 2),
+        }
 
-    def _release_engine(engine) -> None:
+    def _shutdown_vllm(engine) -> None:
         if engine is None:
             return
         try:
-            if hasattr(engine, "llm_engine"):
-                del engine.llm_engine
+            _core = getattr(getattr(engine, "llm_engine", None), "engine_core", None)
+            if _core is not None and hasattr(_core, "shutdown"):
+                _core.shutdown()
         except Exception:
             pass
-        del engine
+
+    def _flush_vram(label: str, prev_used_gb: float | None = None) -> dict:
+        # Caller MUST clear all references (e.g. `qwen4_engine = None`) BEFORE calling _flush_vram().
         gc.collect()
+        torch.cuda.synchronize()
         torch.cuda.empty_cache()
+        torch.cuda.ipc_collect()
+        snap = _vram_gb(label)
+        if prev_used_gb is not None and prev_used_gb > 20.0 and snap["used_gb"] > prev_used_gb - 10.0:
+            _w = f"[VRAM WARN] {label}: used VRAM did not drop significantly ({prev_used_gb:.2f} GB -> {snap['used_gb']:.2f} GB; torch_alloc={snap['torch_alloc_gb']:.2f} GB, torch_reserved={snap['torch_reserved_gb']:.2f} GB)."
+            print(_w, flush=True)
+            loud_warnings.append(_w)
+        return snap
 
     def _load_vllm_text_only(repo_id: str, rev: str, mem_util: float, dtype: str | None = None, trust_rc: bool = True):
         from vllm import LLM
@@ -711,8 +732,11 @@ def _(
             kw.pop("enable_thinking", None)
             return tokenizer.apply_chat_template(msgs, **kw)
 
-    def _run_teacher(engine, tokenizer, backend_label: str, prompts: list[dict], use_effort: bool = False) -> tuple[list[str], float]:
+    def _run_teacher(
+        model_name: str, engine, tokenizer, backend_label: str, prompts: list[dict], use_effort: bool = False
+    ) -> tuple[list[str], float]:
         rendered = [_safe_render(tokenizer, _build_messages(item), use_effort=use_effort) for item in prompts]
+        print(f"[INFER] {model_name}: starting {len(rendered)} prompts on `{backend_label}`...", flush=True)
         t0 = time.perf_counter()
         outputs: list[str] = []
         if backend_label.startswith("vllm"):
@@ -731,8 +755,10 @@ def _(
             tokenizer.padding_side = "left"
             if tokenizer.pad_token_id is None and tokenizer.eos_token_id is not None:
                 tokenizer.pad_token_id = tokenizer.eos_token_id
-            for _i in range(0, len(rendered), TRANSFORMERS_BATCH_SIZE):
+            _n_batches = (len(rendered) + TRANSFORMERS_BATCH_SIZE - 1) // TRANSFORMERS_BATCH_SIZE
+            for _b_idx, _i in enumerate(range(0, len(rendered), TRANSFORMERS_BATCH_SIZE), start=1):
                 _chunk = rendered[_i : _i + TRANSFORMERS_BATCH_SIZE]
+                _bt0 = time.perf_counter()
                 enc = tokenizer(_chunk, return_tensors="pt", padding=True).to(engine.device)
                 _in_len = enc["input_ids"].shape[-1]
                 with torch.inference_mode():
@@ -743,8 +769,18 @@ def _(
                         temperature=TEACHER_TEMPERATURE if TEACHER_TEMPERATURE > 0 else None,
                         pad_token_id=tokenizer.pad_token_id,
                     )
-                outputs.extend(tokenizer.batch_decode(gen[:, _in_len:], skip_special_tokens=False))
-        return outputs, round(time.perf_counter() - t0, 2)
+                _decoded = tokenizer.batch_decode(gen[:, _in_len:], skip_special_tokens=False)
+                outputs.extend(_decoded)
+                del enc, gen
+                print(
+                    f"[INFER] {model_name}: batch {_b_idx}/{_n_batches} ({len(outputs)}/{len(rendered)} prompts) in {time.perf_counter() - _bt0:.1f}s",
+                    flush=True,
+                )
+        elapsed = round(time.perf_counter() - t0, 2)
+        non_empty = sum(1 for o in outputs if o and o.strip())
+        assert len(outputs) == len(prompts), f"{model_name} produced {len(outputs)} outputs for {len(prompts)} prompts"
+        print(f"[INFER] {model_name}: done {len(outputs)}/{len(prompts)} (non_empty={non_empty}) in {elapsed}s", flush=True)
+        return outputs, elapsed
 
     def _make_vllm_decision_scorer(repo_id: str, rev: str, mem_util: float):
         from transformers.decision import DecisionConfig, label_token_ids
@@ -841,13 +877,14 @@ def _(
 
     load_timings["qwen4_s"] = round(time.perf_counter() - _t0, 2)
     print(f"[ENGINE] qwen4 -> {backends_used['qwen4']} ({engine_reasons['qwen4']})", flush=True)
-    vram_log.append(_vram_gb("after_qwen4"))
+    _q_vram = _vram_gb("after_qwen4")
+    vram_log.append(_q_vram)
 
-    qwen4_raw, qwen4_infer_s = _run_teacher(qwen4_engine, qwen4_tokenizer, backends_used["qwen4"], SMOKE_PROMPTS, use_effort=True)
+    qwen4_raw, qwen4_infer_s = _run_teacher("qwen4", qwen4_engine, qwen4_tokenizer, backends_used["qwen4"], SMOKE_PROMPTS, use_effort=True)
     if _sequential_mode:
-        _release_engine(qwen4_engine)
-        qwen4_engine = None
-        vram_log.append(_vram_gb("after_qwen4_unload"))
+        _shutdown_vllm(qwen4_engine)
+        qwen4_engine = None  # Drop last ref BEFORE empty_cache() so caching allocator returns all ~55 GB
+        vram_log.append(_flush_vram("after_qwen4_unload", prev_used_gb=_q_vram["used_gb"]))
 
     # --- Stage 2: Bolt-E4B-BF16 (native Gemma4ForConditionalGeneration in vLLM 0.30.0) ---
     _t0 = time.perf_counter()
@@ -880,16 +917,17 @@ def _(
 
     load_timings["bolt_s"] = round(time.perf_counter() - _t0, 2)
     print(f"[ENGINE] bolt -> {backends_used['bolt']} ({engine_reasons['bolt']})", flush=True)
-    vram_log.append(_vram_gb("after_bolt"))
+    _b_vram = _vram_gb("after_bolt")
+    vram_log.append(_b_vram)
 
-    bolt_raw, bolt_infer_s = _run_teacher(bolt_engine, bolt_tokenizer, backends_used["bolt"], SMOKE_PROMPTS, use_effort=False)
+    bolt_raw, bolt_infer_s = _run_teacher("bolt", bolt_engine, bolt_tokenizer, backends_used["bolt"], SMOKE_PROMPTS, use_effort=False)
     if _sequential_mode or (_vram_gb("pre_decision_check")["free_gb"] < MIN_FREE_GB_FOR_CORESIDENT):
-        _release_engine(bolt_engine)
+        _shutdown_vllm(bolt_engine)
         bolt_engine = None
         if qwen4_engine is not None:
-            _release_engine(qwen4_engine)
+            _shutdown_vllm(qwen4_engine)
             qwen4_engine = None
-        vram_log.append(_vram_gb("after_teachers_unload"))
+        vram_log.append(_flush_vram("after_teachers_unload", prev_used_gb=_b_vram["used_gb"]))
 
     # --- Stage 3: Decision-8B ---
     decision_repo = DECISION_BF16_REPO if DECISION_USE_BF16 else DECISION_NVFP4_REPO
@@ -927,15 +965,17 @@ def _(
             token=HF_TOKEN,
         )
         decision_engine = _pipe
+        # DecisionPipeline._forward in transformers 5.27.1 does not support batch_size > 1 (no pad_token; avoids padding corruption)
         decision_scorer_batch = lambda reqs: _pipe(reqs, batch_size=DECISION_PIPE_BATCH_SIZE)
-        backends_used["decision"] = f"transformers pipeline('decision') BF16 batched ({type(_pipe.model).__name__}, bs={DECISION_PIPE_BATCH_SIZE})"
+        backends_used["decision"] = f"transformers pipeline('decision') BF16 ({type(_pipe.model).__name__}, bs={DECISION_PIPE_BATCH_SIZE})"
         engine_reasons.setdefault("decision", "DECISION_USE_BF16=True or vLLM unavailable")
 
     load_timings["decision_s"] = round(time.perf_counter() - _t0, 2)
     print(f"[ENGINE] decision -> {backends_used['decision']} ({engine_reasons['decision']})", flush=True)
     vram_log.append(_vram_gb("after_decision"))
 
-    # Batched scoring of all 20 prompts + agreement rule
+    # Score all 20 prompts + apply agreement rule
+    print(f"[INFER] decision: scoring {len(SMOKE_PROMPTS)} prompts...", flush=True)
     _t0_dec = time.perf_counter()
     _all_reqs = [
         {
@@ -946,6 +986,7 @@ def _(
     ]
     _all_dec_outs = decision_scorer_batch(_all_reqs)
     decision_infer_s = round(time.perf_counter() - _t0_dec, 2)
+    print(f"[INFER] decision: done {len(_all_dec_outs)}/{len(SMOKE_PROMPTS)} in {decision_infer_s}s", flush=True)
 
     smoke_rows = []
     for _item, _qr, _br, _dout in zip(SMOKE_PROMPTS, qwen4_raw, bolt_raw, _all_dec_outs, strict=True):
