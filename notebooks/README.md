@@ -5,9 +5,9 @@ These marimo notebooks implement the staged workflow in `docs/lora-plan.md` for 
 ## Execution Order
 
 1. **`01_env_and_teachers.py` — Environment & Teacher/Decision Smoke Test**
-   - Verifies GPU, VRAM, CUDA, and installed packages (`torch`, `transformers`, `vllm`, `llama-cpp-python` / `llama.cpp`).
-   - Loads `Qwen4-35B-A3B` (NVFP4, with FP8 and `llama-cpp-python` fallbacks), `NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` (vLLM, with `transformers` / `llama-cpp-python` fallbacks), and `NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` (`transformers` `pipeline("decision")`, accuracy mode), logging VRAM after each load.
-   - Runs 20 fresh bilingual (`es-419` voseo + `en`) synthetic prompts covering all 12 Hermit actions with teacher thinking ON (traces discarded), Decision 12-way scoring, the `0.50`/`0.65` agreement rule, and a 12-shift cyclic-order stability check.
+   - Requires **vLLM 0.36.0+ nightly** so all three models run natively in vLLM (`Qwen4MoeForConditionalGeneration`, `Gemma4ForConditionalGeneration`, `NemotronForDecision`); fails fast in the preflight cell if `vllm < 0.36` or an architecture is missing.
+   - Loads `Qwen/Qwen4-35B-A3B-FP8` (39.7 GB GPU weights + 20.5 GB N-gram table offloaded to host RAM, native NVFP4 KV cache, FP8 QSA indexer KV, text-only), `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`, and `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` natively in vLLM with sequential clean VRAM unload between stages (`CO_RESIDENT = False` default; `0.52 + 0.22 + 0.14 = 0.88` co-resident optional).
+   - Includes `FAST_SMOKE = True` (2 bilingual prompts, `max_tokens=256`, end-to-end through JSONL/manifest save) for quick validation; flip to `False` for the full 20-prompt run + 12-shift cyclic-order stability check.
    - Writes gitignored artifacts to `outputs/nb1/smoke_labeled.jsonl` and `outputs/nb1/manifest.json`.
 
 2. **`02_mini_training.py` — Mini LoRA Training, Mask Verification & GGUF Smoke Test**
@@ -26,7 +26,15 @@ These marimo notebooks implement the staged workflow in `docs/lora-plan.md` for 
 
 ## Molab Setup Notes
 
-- **Packages:** Install dependencies from Molab's Package Panel (do not use `pip install` inside cells). Each notebook lists its exact package versions in the top PEP 723 header and intro cell.
+- **vLLM Nightly (required for NB1):** Install in the Molab terminal using `uv pip` (not plain `pip`, per vLLM's nightly docs), then restart the kernel:
+
+```bash
+uv pip install -U vllm --torch-backend=auto --extra-index-url https://wheels.vllm.ai/nightly
+vllm download-kernels
+```
+
+  This upgrades `torch` to `2.14.0` + `flashinfer-python` to `0.7.7` while keeping `transformers` in `>=5.18.0,<5.28.0` (`5.27.1` works as-is).
+- **Other packages:** Install remaining dependencies from Molab's Package Panel. Each notebook lists its exact package versions in the top PEP 723 header and intro cell.
 - **Secrets & `.env`:** All three notebooks declare `[tool.marimo.runtime] dotenv = [".env"]` in their script metadata and also read a local `.env` if present (never commit `.env`; it is gitignored). Put your credentials in Molab Secrets or a local `.env` next to the notebook:
 
 ```bash
