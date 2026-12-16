@@ -430,7 +430,7 @@ def _(
 
 @app.cell
 def _(mo):
-    run_all_btn = mo.ui.run_button(label="6. Run ALL 5 models + Compare (one click)")
+    run_all_btn = mo.ui.run_button(label="6. Run ALL 5 models in parallel + Compare (one click)")
     run_all_btn
     return (run_all_btn,)
 
@@ -451,11 +451,22 @@ def _(
     torch,
     use_hermit_router,
 ):
+    from concurrent.futures import ThreadPoolExecutor
+
     if not run_all_btn.value:
-        _out = mo.md("Idle — press **6. Run ALL 5 models + Compare (one click)** to run every model sequentially and build the final table.")
+        _out = mo.md(
+            "Idle — press **6. Run ALL 5 models in parallel + Compare (one click)** to run all 5 models simultaneously on GPU and build the final table."
+        )
     elif not torch.cuda.is_available():
         _out = mo.callout(mo.md("CUDA is not available in this kernel."), kind="warn")
     else:
+        _vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024**3)
+        _workers = 5 if _vram_gb >= 32.0 else 1
+        print(
+            f"Launching 5 runs with max_workers={_workers} (GPU VRAM: {_vram_gb:.1f} GB)...",
+            flush=True,
+        )
+
         _hermit_stem = "botpsy-0.8b_hermit-full" if use_hermit_router.value else "botpsy-0.8b_hermit-skills"
         _hermit_args = ["--model", "qvac/BotPsy-0.8B", "--mode", "hermit_skills", "--run-name", _hermit_stem]
         if use_hermit_router.value:
@@ -480,13 +491,21 @@ def _(
             ("4/5 Nemotron-3.5-Decision-8B", "evals/nemotron_decision.py", ["--model", "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16", "--run-name", "nemotron-3.5-decision-8b"], "nemotron-3.5-decision-8b"),
             ("5/5 BotPsy-0.8B LoRA GGUF (Q4_K_M, CUDA)", "evals/botpsy_gguf_eval.py", _gguf_args, "botpsy-0.8b-lora_gguf-q4km"),
         ]
+
+        def _exec_job(job):
+            label, script, extra, stem = job
+            print(f"[START] {label}", flush=True)
+            res = run_eval_cmd(mo, root, script, extra, stem, dataset.value, limit.value, torch, require_cuda=True)
+            print(f"[DONE]  {label}", flush=True)
+            return label, res
+
+        with ThreadPoolExecutor(max_workers=_workers) as _pool:
+            _results = list(_pool.map(_exec_job, _jobs))
+
         _sections = []
-        for _label, _script, _extra, _stem in _jobs:
-            print(f"\n========== {_label} ==========", flush=True)
+        for _label, _res in _results:
             _sections.append(mo.md(f"### {_label}"))
-            _sections.append(
-                run_eval_cmd(mo, root, _script, _extra, _stem, dataset.value, limit.value, torch, require_cuda=True)
-            )
+            _sections.append(_res)
 
         print("\n========== Building comparison table ==========", flush=True)
         _code, _tail = run_logged([sys.executable, "evals/compare.py", "--results-dir", "evals/results"], cwd=root)
