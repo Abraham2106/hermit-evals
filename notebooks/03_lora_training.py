@@ -70,9 +70,10 @@ def _(Path, mo, os):
     BASE_MODEL = "qvac/BotPsy-0.8B"
     BASE_REVISION = "main"
 
+    _default_ds_dir = Path("dataset") if Path("dataset/train.parquet").is_file() else Path("outputs/dataset")
     DATASET_SOURCE = os.environ.get("HERMIT_DATASET_SOURCE", "local")  # "local" or "hf"
-    LOCAL_TRAIN_PATH = Path(os.environ.get("HERMIT_TRAIN_PATH", "outputs/dataset/train.parquet"))
-    LOCAL_VAL_PATH = Path(os.environ.get("HERMIT_VAL_PATH", "outputs/dataset/val.parquet"))
+    LOCAL_TRAIN_PATH = Path(os.environ.get("HERMIT_TRAIN_PATH", str(_default_ds_dir / "train.parquet")))
+    LOCAL_VAL_PATH = Path(os.environ.get("HERMIT_VAL_PATH", str(_default_ds_dir / "val.parquet")))
     HF_DATASET_REPO = os.environ.get("HERMIT_HF_DATASET_REPO", "")
 
     # LoRA & training hyperparameters (docs/lora-plan.md §5.2)
@@ -574,6 +575,8 @@ def _(
         assert _gdn_matched == EXPECTED_GDN_MODULES, f"Expected GDN modules {EXPECTED_GDN_MODULES}, got {_gdn_matched}"
 
         out_dir = OUTPUT_DIR / "adapters" / run_tag
+        _steps_per_epoch = max(1, (len(train_ds) + PER_DEVICE_BATCH * GRAD_ACCUM - 1) // (PER_DEVICE_BATCH * GRAD_ACCUM))
+        _warmup_steps = max(1, int(_steps_per_epoch * NUM_EPOCHS * WARMUP_RATIO))
         args = TrainingArguments(
             output_dir=str(out_dir / "checkpoints"),
             num_train_epochs=NUM_EPOCHS,
@@ -583,7 +586,7 @@ def _(
             learning_rate=lr,
             weight_decay=WEIGHT_DECAY,
             lr_scheduler_type="cosine",
-            warmup_ratio=WARMUP_RATIO,
+            warmup_steps=_warmup_steps,
             bf16=True,
             eval_strategy="epoch",
             save_strategy="epoch",
