@@ -2,7 +2,7 @@
 
 **On-device tool-routing benchmark and BF16 LoRA → `Q4_K_M` GGUF distillation for Hermit (`qvac/BotPsy-0.8B`).**
 
-We distilled Hermit's multi-step prompt + router + thinking harness (`4.37s`/turn, `91.4%` full accuracy) into a single-pass **`509.94 MB` `Q4_K_M` GGUF** (`qvac/BotPsy-0.8B`, hybrid Gated DeltaNet + Attention, `enable_thinking=False`). On the 140-case bilingual bank (`core40` + `blind100`), it reaches **`99.3%` choice / `98.6%` full action accuracy** at **`0.34s` mean latency (`12.8×` faster)** with **`0.0%` quantization drop** vs. BF16 — beating the `10×` larger `Nemotron-3.5-Decision-8B` judge (`97.1%`) while emitting exact tool arguments.
+We distilled Hermit's multi-step prompt + router + thinking harness (`4.37s`/turn, `91.4%` full accuracy) into a single-pass **`509.94 MB` `Q4_K_M` GGUF** (`qvac/BotPsy-0.8B`, hybrid Gated DeltaNet + Attention, `enable_thinking=False`), trained on **`1,913` synthetic bilingual examples (`0%` overlap with the eval bank)**. On the 140-case bilingual benchmark (`core40` + `blind100`), it reaches **`99.3%` choice / `98.6%` full action accuracy** at **`0.34s` mean latency (`12.8×` faster)** with **`0.0%` quantization drop** vs. BF16 — beating the `10×` larger `Nemotron-3.5-Decision-8B` judge (`97.1%`) while emitting exact tool arguments.
 
 ## 1. Benchmark Results (140 Bilingual Cases, RTX PRO 6000)
 
@@ -78,7 +78,7 @@ hf sync hf://buckets/ABE2323/botpsy-0.8b-LoRA ./botpsy-0.8b-LoRA
 
 ## 4. Scope Boundary & Future Training
 
-> **IMPORTANT LoRA SCOPE LIMITATION:** This LoRA was explicitly trained to **decline (`respond`)** requests for **payments, bank transfers, SINPE, Venmo, Zelle, live weather, rides, calls, music, and external apps** (currently outside Hermit's 10-skill menu). **When any of those skills are added, the model MUST be retrained** with positive examples and conflicting `decline` rows removed.
+> **IMPORTANT LoRA SCOPE LIMITATION:** This LoRA was explicitly trained to **decline (`respond`)** requests for **payments, bank transfers, SINPE, Venmo, Zelle, live weather, rides, calls, music, and external apps** (currently outside Hermit's 10-skill menu). **When any of those skills are added, the model MUST be retrained** with positive examples and conflicting `decline` rows removed — see [`docs/retraining-guide.md`](docs/retraining-guide.md) for the step-by-step recipe.
 
 **Next steps:** (1) author a fresh private post-training blind bank outside git; (2) expand SFT to multi-turn `read_messages → <untrusted> → reply_message` and clarification trajectories; (3) profile `Q4_K_M` vs. `Q5_K_M`/`Q8_0` on mobile SoCs and close the 2 residual `calendar` edge cases.
 
@@ -104,6 +104,7 @@ python evals/compare.py --results-dir evals/results
 | `evals/{baseline,nemotron_decision,botpsy_gguf_eval,compare}.py` | HF BF16, Decision-8B, CUDA `llama-server` GGUF evaluators & table aggregator |
 | `dataset/` | Synthetic bilingual SFT datasets (`all_{200,1800,2040}.jsonl`, `train.parquet`, `val.parquet`) |
 | `notebooks/01`–`03_*.py`, `notebooks/qwen35_{baseline,gguf_eval}.py` | Molab notebooks for Phase 1–3 training/export and 5-model parallel benchmarking (Button 6) |
+| `docs/retraining-guide.md` | Step-by-step recipe to retrain `BotPsy-0.8B` when adding new skills |
 | `src/hermit_evals/` | OpenAI-compatible CLI runner (`hermit-evals run`) |
 
 ## Upstream & License
