@@ -430,6 +430,79 @@ def _(
 
 @app.cell
 def _(mo):
+    run_all_btn = mo.ui.run_button(label="6. Run ALL 5 models + Compare (one click)")
+    run_all_btn
+    return (run_all_btn,)
+
+
+@app.cell
+def _(
+    dataset,
+    gguf_bucket,
+    gguf_local_path,
+    gguf_normalize,
+    limit,
+    mo,
+    root,
+    run_all_btn,
+    run_eval_cmd,
+    run_logged,
+    sys,
+    torch,
+    use_hermit_router,
+):
+    if not run_all_btn.value:
+        _out = mo.md("Idle — press **6. Run ALL 5 models + Compare (one click)** to run every model sequentially and build the final table.")
+    elif not torch.cuda.is_available():
+        _out = mo.callout(mo.md("CUDA is not available in this kernel."), kind="warn")
+    else:
+        _hermit_stem = "botpsy-0.8b_hermit-full" if use_hermit_router.value else "botpsy-0.8b_hermit-skills"
+        _hermit_args = ["--model", "qvac/BotPsy-0.8B", "--mode", "hermit_skills", "--run-name", _hermit_stem]
+        if use_hermit_router.value:
+            _hermit_args.extend(["--router", "evals/data/routes.json", "--normalize"])
+        else:
+            _hermit_args.append("--no-normalize")
+
+        _gguf_args = [
+            "--hf-bucket",
+            gguf_bucket.value.strip(),
+            "--run-name",
+            "botpsy-0.8b-lora_gguf-q4km",
+            "--normalize" if gguf_normalize.value else "--no-normalize",
+        ]
+        if gguf_local_path.value.strip():
+            _gguf_args.extend(["--gguf", gguf_local_path.value.strip()])
+
+        _jobs = [
+            ("1/5 Qwen3.5-0.8B (menu)", "evals/baseline.py", ["--model", "Qwen/Qwen3.5-0.8B", "--mode", "menu", "--run-name", "qwen3.5-0.8b_menu"], "qwen3.5-0.8b_menu"),
+            ("2/5 BotPsy-0.8B (menu)", "evals/baseline.py", ["--model", "qvac/BotPsy-0.8B", "--mode", "menu", "--run-name", "botpsy-0.8b_menu"], "botpsy-0.8b_menu"),
+            ("3/5 BotPsy-0.8B + Hermit skills", "evals/baseline.py", _hermit_args, _hermit_stem),
+            ("4/5 Nemotron-3.5-Decision-8B", "evals/nemotron_decision.py", ["--model", "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16", "--run-name", "nemotron-3.5-decision-8b"], "nemotron-3.5-decision-8b"),
+            ("5/5 BotPsy-0.8B LoRA GGUF (Q4_K_M, CUDA)", "evals/botpsy_gguf_eval.py", _gguf_args, "botpsy-0.8b-lora_gguf-q4km"),
+        ]
+        _sections = []
+        for _label, _script, _extra, _stem in _jobs:
+            print(f"\n========== {_label} ==========", flush=True)
+            _sections.append(mo.md(f"### {_label}"))
+            _sections.append(
+                run_eval_cmd(mo, root, _script, _extra, _stem, dataset.value, limit.value, torch, require_cuda=True)
+            )
+
+        print("\n========== Building comparison table ==========", flush=True)
+        _code, _tail = run_logged([sys.executable, "evals/compare.py", "--results-dir", "evals/results"], cwd=root)
+        _cmp_path = root / "evals" / "results" / "comparison.md"
+        if _code == 0 and _cmp_path.is_file():
+            _sections.append(mo.md("---"))
+            _sections.append(mo.md(_cmp_path.read_text(encoding="utf-8")))
+        else:
+            _sections.append(mo.callout(mo.md(f"Comparison failed:\n\n```\n{_tail}\n```"), kind="warn"))
+        _out = mo.vstack(_sections)
+    _out
+    return
+
+
+@app.cell
+def _(mo):
     compare_btn = mo.ui.run_button(label="Compare all completed runs")
     compare_btn
     return (compare_btn,)
