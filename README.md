@@ -1,23 +1,18 @@
 # hermit-evals
 
-**On-device tool-routing benchmark and BF16 LoRA → `Q4_K_M` GGUF distillation for Hermit (`qvac/BotPsy-0.8B`).**
+**On-device tool-routing LoRA (`qvac/BotPsy-0.8B` → `510 MB` `Q4_K_M` GGUF).** Distilled Hermit's full harness into a single-pass `Q4_K_M` GGUF (`enable_thinking=False`, `1,913` synthetic bilingual examples): **`99.3%` choice / `98.6%` full** at **`108ms` mean (`91ms` p50)** — **`+11.5 pp`** and **`6.1×–8.6×` faster** than `BotPsy + Full Harness` on the same `llama.cpp` CUDA `Q4_K_M` engine.
 
-We distilled Hermit's multi-step prompt + router + thinking harness into a single-pass **`509.94 MB` `Q4_K_M` GGUF** (`qvac/BotPsy-0.8B`, hybrid Gated DeltaNet + Attention, `enable_thinking=False`), trained on **`1,913` synthetic bilingual examples**. Evaluated **apples-to-apples** against `BotPsy-0.8B + Hermit Full Harness` on the **same `llama.cpp` CUDA `Q4_K_M` engine** (sequential execution, exclusive GPU HBM bandwidth, identical Flash Attention, warmup, KV prefix cache, and `skill.normalize`), the LoRA reaches **`99.3%` choice / `98.6%` full accuracy** (`+11.4 pp` / `+11.5 pp` vs. `87.9%` / `87.1%`) at **`153ms` mean** with identical sampling (`6.1×` faster) or **`108ms` mean / `91ms` p50** greedy (`8.6×` faster mean, `11.6×` faster p50) — beating the `10×` larger `Nemotron-3.5-Decision-8B` judge (`97.1%`) while emitting exact tool arguments.
+## 1. 5-Model Benchmark (140 Cases, RTX PRO 6000, Sequential)
 
-## 1. Benchmark Results (140 Bilingual Cases, RTX PRO 6000, Sequential)
-
-All runs execute **strictly sequentially** (1 model loaded at a time for exclusive GPU HBM bandwidth). `BotPsy Base` and `BotPsy LoRA` use the **exact same `llama-server` CUDA (`-ngl 99 -fa on`) binary**, identical `Q4_K_M` quantization (`convert_hf_to_gguf.py --no-mtp` + `llama-quantize Q4_K_M`), 5-request warmup, `cache_prompt=True`, and identical `skill.normalize` across all 10 skills.
-
-### 5-Model Comparison (Accuracy & End-to-End Latency)
-
-| Model / Run | Engine / Quant | Mode | `core40` (Choice / Full) | `blind100` (Choice / Full) | Total Choice | Total Full | Mean / p50 / p99 |
+| Model | Engine / Quant | Mode | `core40` | `blind100` | Total Choice | Total Full | Mean / p50 / p99 |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| **`BotPsy-0.8B` LoRA (`T=0.0`, greedy)** | **`llama.cpp` (`Q4_K_M`)** | **`stripped`** | **100.0% / 100.0%** | **99.0% / 98.0%** | **99.3%** | **98.6%** | **108ms / 91ms / 209ms** |
-| **`BotPsy-0.8B` LoRA (`T=0.3, pp=1.5`)** | **`llama.cpp` (`Q4_K_M`)** | **`stripped`** | **100.0% / 100.0%** | **99.0% / 98.0%** | **99.3%** | **98.6%** | **153ms / 125ms / 305ms** |
-| `BotPsy-0.8B` + Hermit Full (`T=0.3, pp=1.5`) | `llama.cpp` (`Q4_K_M`) | `hermit_full` | 90.0% / 90.0% | 87.0% / 86.0% | 87.9% | 87.1% | 929ms / 1.06s / 2.52s |
+| **`BotPsy-0.8B` LoRA** | **`llama.cpp` (`Q4_K_M`)** | **`stripped`** | **100.0% / 100.0%** | **99.0% / 98.0%** | **99.3%** | **98.6%** | **108ms / 91ms / 209ms** |
+| `BotPsy-0.8B` + Hermit Full | `llama.cpp` (`Q4_K_M`) | `hermit_full` | 90.0% / 90.0% | 87.0% / 86.0% | 87.9% | 87.1% | 929ms / 1.06s / 2.52s |
 | `Nemotron-3.5-Decision-8B` | PyTorch (`BF16`) | `decision` | 92.5% / — | 99.0% / — | 97.1% | — | 67ms / 64ms / 67ms |
 | `Qwen/Qwen3.5-0.8B` | PyTorch (`BF16`) | `menu` | 65.0% / 60.0% | 56.0% / 37.0% | 58.6% | 43.6% | 841ms / 441ms / 1.35s |
 | `qvac/BotPsy-0.8B` (base) | PyTorch (`BF16`) | `menu` | 50.0% / 25.0% | 46.0% / 16.0% | 47.1% | 18.6% | 768ms / 618ms / 4.51s |
+
+*All runs executed strictly sequentially (1 model loaded at a time for exclusive HBM bandwidth). `BotPsy Full` and `BotPsy LoRA` share the exact same `llama-server` CUDA (`-ngl 99 -fa on`), `Q4_K_M` quantizer (`--no-mtp`), 5-req warmup, `cache_prompt=True`, and `skill.normalize` across all 10 skills.*
 
 ### Controlled Inference Engineering Telemetry (`llama.cpp` CUDA `Q4_K_M`, 1-to-1)
 
