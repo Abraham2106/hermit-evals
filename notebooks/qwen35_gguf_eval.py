@@ -4,10 +4,10 @@
 #     "marimo>=0.26.1",
 #     "torch>=2.8",
 #     "transformers==5.27.1",
-#     "kernels>=0.19.1,<0.20",
-#     "accelerate>=1.1.0",
 #     "huggingface-hub>=0.26",
-#     "pillow>=10.0.1",
+#     "sentencepiece>=0.2",
+#     "protobuf>=4.25",
+#     "numpy>=1.26",
 # ]
 # [tool.marimo.runtime]
 # dotenv = [".env"]
@@ -72,54 +72,57 @@ def _(deque, os, subprocess, sys):
                     proc.kill()
             raise
 
-    def run_eval_cmd(
+    def run_bench_cmd(
         mo,
         root,
-        script,
         extra_args,
         summary_stem,
         dataset_value,
         limit_value,
+        warmup_value,
+        cache_prompt_value,
+        normalize_value,
         torch_mod,
-        *,
-        require_cuda=True,
     ):
-        if require_cuda and not torch_mod.cuda.is_available():
+        if not torch_mod.cuda.is_available():
             return mo.callout(
                 mo.md("CUDA is not available in this kernel. Attach the GPU in Configure Resources and restart."),
                 kind="warn",
             )
         env = os.environ.copy()
-        env.setdefault("HERMIT_USE_KERNELS", "0")
         env["PYTHONUNBUFFERED"] = "1"
         cmd = [
             sys.executable,
-            script,
+            "evals/gguf_bench.py",
             "--set",
             dataset_value,
             "--device",
-            "cuda" if require_cuda else "cpu",
+            "cuda",
+            "--warmup",
+            str(int(warmup_value)),
+            "--cache-prompt" if cache_prompt_value else "--no-cache-prompt",
+            "--normalize" if normalize_value else "--no-normalize",
             "--results-dir",
-            "evals/results",
+            "evals/results_fair",
             *extra_args,
         ]
         if int(limit_value) > 0:
             cmd.extend(["--limit", str(int(limit_value))])
         code, tail = run_logged(cmd, cwd=root, env=env)
-        summary_path = root / "evals" / "results" / f"{summary_stem}.summary.md"
+        summary_path = root / "evals" / "results_fair" / f"{summary_stem}.summary.md"
         if code != 0:
             return mo.callout(
-                mo.md(f"`{script}` failed (exit {code}). Last lines:\n\n```\n{tail}\n```"),
+                mo.md(f"`evals/gguf_bench.py` failed (exit {code}). Last lines:\n\n```\n{tail}\n```"),
                 kind="danger",
             )
         if not summary_path.is_file():
             return mo.callout(
-                mo.md(f"`{script}` finished but `{summary_path.name}` is missing.\n\n```\n{tail}\n```"),
+                mo.md(f"Finished but `{summary_path.name}` is missing.\n\n```\n{tail}\n```"),
                 kind="warn",
             )
         return mo.md(summary_path.read_text(encoding="utf-8"))
 
-    return run_eval_cmd, run_logged
+    return run_bench_cmd, run_logged
 
 
 @app.cell
@@ -128,22 +131,24 @@ def _(mo):
         [
             mo.md(
                 """
-                # Hermit Evals on Molab: 5 Model Runs (Baselines + BotPsy-0.8B LoRA GGUF)
+                # Hermit Apples-to-Apples Benchmark (`llama.cpp` CUDA `Q4_K_M`, Sequential)
 
-                Run any of the five configurations below independently against the same 140 Hermit cases (`core40` + `blind100`), then press **Compare all completed runs** to build the unified comparison table:
+                Controlled Inference Engineering comparison between **`qvac/BotPsy-0.8B` (base)** and **`BotPsy-0.8B LoRA`**, eliminating every prior confounder:
 
-                1. **`Qwen/Qwen3.5-0.8B` (base menu)** — menu prompt + JSON reply, thinking off.
-                2. **`qvac/BotPsy-0.8B` (QVAC menu)** — same menu prompt for a direct comparison against base Qwen3.5.
-                3. **`qvac/BotPsy-0.8B` + Hermit skills (full harness)** — native tool calling with Hermit's `menu` prompt (13 examples), two-phase thinking (256-token budget + 512-token answer), BotPsy's official sampling (`T=0.3`, `top_p=0.95`, `top_k=20`, `presence_penalty=1.5`, `seed=7`), plus optional Hermit router + `skill.normalize`.
-                4. **`nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16`** — bidirectional decision model (choice-only, no tool arguments).
-                5. **`BotPsy-0.8B` LoRA GGUF (`Q4_K_M`, stripped)** — our fine-tuned on-device GGUF (`botpsy-0.8b-hermit-lora-q4_k_m.gguf`, `510 MB`) evaluated via `llama-server` with the stripped prompt (`enable_thinking=False`) and automatically included in `evals/compare.py`.
+                - **Same engine:** `llama-server` CUDA (`-ngl 99 -fa on -c 4096 -np 1 --cache-type-k f16 --cache-type-v f16`).
+                - **Same quantization:** `Q4_K_M` built with the exact same `llama.cpp` `convert_hf_to_gguf.py --no-mtp` + `llama-quantize Q4_K_M`.
+                - **Sequential execution (1 model at a time):** Zero HBM bandwidth or CUDA SM contention.
+                - **Identical warmup, KV prefix cache, and `skill.normalize` across all tool skills.**
+                - **Full telemetry:** `p50 / p95 / p99` latency, `prompt_ms` (prefill), `decode tok/s`, `TPOT`, generated tokens, and KV prefix cache hit %.
+
+                ### Tracks
+                - **Track A (Weight-only A/B — Runs 1 vs 2):** `Base Q4_K_M` vs `LoRA Q4_K_M`, both `stripped` (`enable_thinking=False`, greedy `T=0.0`, no router).
+                - **Track B (System-level A/B — Runs 3 vs 4):** `Base Q4_K_M + Hermit Full Harness` (menu + 2-phase thinking + router + rescue) vs `LoRA Q4_K_M + Stripped` (`T=0.3, pp=1.5`), on the **exact same `llama.cpp` `Q4_K_M` engine**.
                 """
             ),
             mo.callout(
                 mo.md(
-                    "**Nota de alcance del LoRA (Button 5 — GGUF `Q4_K_M`):** "
-                    "Este GGUF fue entrenado explícitamente para rechazar (`respond`) pagos, transferencias, SINPE, Venmo, Zelle y apps externas "
-                    "porque están fuera del menú actual de Hermit. Debe reentrenarse incluyendo esos casos cuando se agreguen esas herramientas."
+                    "**Scope note (`BotPsy-0.8B LoRA`):** Trained to decline (`respond`) payments, SINPE, Venmo, Zelle, and external apps outside Hermit's current 10-skill menu. Retrain when those skills are added."
                 ),
                 kind="warn",
             ),
@@ -157,39 +162,27 @@ def _(importlib, mo, run_logged, shutil, sys):
     _needed = {
         "torch": "torch>=2.8",
         "transformers": "transformers==5.27.1",
-        "kernels": "kernels>=0.19.1,<0.20",
-        "accelerate": "accelerate>=1.1.0",
         "huggingface_hub": "huggingface-hub>=0.26",
-        "PIL": "pillow>=10.0.1",
+        "sentencepiece": "sentencepiece>=0.2",
+        "google.protobuf": "protobuf>=4.25",
+        "numpy": "numpy>=1.26",
     }
     _missing = [spec for module, spec in _needed.items() if importlib.util.find_spec(module) is None]
-    if "transformers==5.27.1" not in _missing:
-        import transformers as _tf_check
-
-        if not hasattr(_tf_check, "Qwen3_5ForConditionalGeneration"):
-            _missing.append("transformers==5.27.1")
 
     _install_err = None
     if _missing:
         _uv = shutil.which("uv")
-        if _uv:
-            _cmd = [_uv, "pip", "install", "--python", sys.executable, *_missing]
-        elif importlib.util.find_spec("pip") is not None:
-            _cmd = [sys.executable, "-m", "pip", "install", "-q", *_missing]
-        else:
-            _cmd = None
+        _cmd = (
+            [_uv, "pip", "install", "--python", sys.executable, *_missing]
+            if _uv
+            else ([sys.executable, "-m", "pip", "install", "-q", *_missing] if importlib.util.find_spec("pip") else None)
+        )
         if _cmd is None:
-            _install_err = mo.callout(
-                mo.md(f"Neither `uv` nor `pip` is available. Add these in the Packages panel: `{' '.join(_missing)}`"),
-                kind="danger",
-            )
+            _install_err = mo.callout(mo.md(f"Install missing packages: `{' '.join(_missing)}`"), kind="danger")
         else:
             _code, _tail = run_logged(_cmd)
             if _code != 0:
-                _install_err = mo.callout(
-                    mo.md(f"Package install failed (exit {_code}).\n\n```\n{_tail}\n```"),
-                    kind="danger",
-                )
+                _install_err = mo.callout(mo.md(f"Package install failed:\n\n```\n{_tail}\n```"), kind="danger")
             else:
                 importlib.invalidate_caches()
 
@@ -200,18 +193,17 @@ def _(importlib, mo, run_logged, shutil, sys):
 
     _cuda = torch.cuda.is_available()
     mo.md(
-        f"torch `{torch.__version__}` (CUDA build `{torch.version.cuda}`), "
-        f"transformers `{transformers.__version__}`, "
-        f"CUDA available: `{_cuda}`, device: `{torch.cuda.get_device_name(0) if _cuda else 'cpu'}`"
+        f"torch `{torch.__version__}`, transformers `{transformers.__version__}`, "
+        f"CUDA: `{_cuda}`, GPU: `{torch.cuda.get_device_name(0) if _cuda else 'cpu'}`"
     )
     return (torch,)
 
 
 @app.cell
 def _(Path, mo, run_logged, shutil):
-    if (Path("evals/baseline.py")).is_file():
+    if (Path("evals/gguf_bench.py")).is_file():
         root = Path(".").resolve()
-        _msg = f"Using local workspace repository at `{root}`."
+        _msg = f"Using local repository at `{root}`."
     else:
         root = Path("/tmp/hermit-evals")
         if (root / ".git").is_dir():
@@ -236,144 +228,62 @@ def _(Path, mo, run_logged, shutil):
 def _(mo):
     dataset = mo.ui.dropdown(options=["all", "core40", "blind100"], value="all", label="Dataset")
     limit = mo.ui.number(start=0, stop=140, step=1, value=0, label="Limit (0 = all)")
-    use_hermit_router = mo.ui.checkbox(value=True, label="Use Hermit router + normalize (Button 3)")
+    warmup = mo.ui.number(start=0, stop=20, step=1, value=5, label="Warmup reqs")
+    cache_prompt = mo.ui.checkbox(value=True, label="KV prefix cache (cache_prompt)")
+    apply_normalize = mo.ui.checkbox(value=True, label="Identical skill.normalize (all skills)")
     gguf_bucket = mo.ui.text(
         value="hf://buckets/ABE2323/botpsy-0.8b-LoRA",
-        label="GGUF HF Bucket URI (Button 5)",
+        label="LoRA GGUF HF Bucket URI",
         full_width=True,
     )
     gguf_local_path = mo.ui.text(
         value="",
-        placeholder="Optional local .gguf path (leave empty to auto-sync from HF Bucket)",
-        label="Local GGUF path (optional)",
+        placeholder="Optional local LoRA .gguf path",
+        label="Local LoRA GGUF (optional)",
         full_width=True,
     )
-    gguf_normalize = mo.ui.checkbox(value=True, label="Apply temporal skill.normalize (Button 5)")
     mo.vstack(
         [
-            mo.hstack([dataset, limit, use_hermit_router], align="end"),
-            mo.hstack([gguf_bucket, gguf_local_path, gguf_normalize], align="end"),
+            mo.hstack([dataset, limit, warmup, cache_prompt, apply_normalize], align="end"),
+            mo.hstack([gguf_bucket, gguf_local_path], align="end"),
         ]
     )
-    return dataset, gguf_bucket, gguf_local_path, gguf_normalize, limit, use_hermit_router
+    return apply_normalize, cache_prompt, dataset, gguf_bucket, gguf_local_path, limit, warmup
 
 
 @app.cell
 def _(mo):
-    run_qwen = mo.ui.run_button(label="1. Run Qwen/Qwen3.5-0.8B (base menu)")
-    run_qwen
-    return (run_qwen,)
+    run_base_stripped = mo.ui.run_button(label="1. Track A — BotPsy-0.8B Base (Q4_K_M, stripped, T=0.0)")
+    run_base_stripped
+    return (run_base_stripped,)
 
 
 @app.cell
-def _(dataset, limit, mo, root, run_eval_cmd, run_qwen, torch):
-    if not run_qwen.value:
-        _out = mo.md("Idle — press **1. Run Qwen/Qwen3.5-0.8B (base menu)** to run.")
+def _(apply_normalize, cache_prompt, dataset, limit, mo, root, run_base_stripped, run_bench_cmd, torch, warmup):
+    if not run_base_stripped.value:
+        _out = mo.md("Idle — press **1** to run `BotPsy-0.8B Base (Q4_K_M, stripped, T=0.0)`.")
     else:
-        _out = run_eval_cmd(
+        _out = run_bench_cmd(
             mo,
             root,
-            "evals/baseline.py",
-            ["--model", "Qwen/Qwen3.5-0.8B", "--mode", "menu", "--run-name", "qwen3.5-0.8b_menu"],
-            "qwen3.5-0.8b_menu",
-            dataset.value,
-            limit.value,
-            torch,
-        )
-    _out
-    return
-
-
-@app.cell
-def _(mo):
-    run_botpsy = mo.ui.run_button(label="2. Run qvac/BotPsy-0.8B (QVAC menu)")
-    run_botpsy
-    return (run_botpsy,)
-
-
-@app.cell
-def _(dataset, limit, mo, root, run_botpsy, run_eval_cmd, torch):
-    if not run_botpsy.value:
-        _out = mo.md("Idle — press **2. Run qvac/BotPsy-0.8B (QVAC menu)** to run.")
-    else:
-        _out = run_eval_cmd(
-            mo,
-            root,
-            "evals/baseline.py",
-            ["--model", "qvac/BotPsy-0.8B", "--mode", "menu", "--run-name", "botpsy-0.8b_menu"],
-            "botpsy-0.8b_menu",
-            dataset.value,
-            limit.value,
-            torch,
-        )
-    _out
-    return
-
-
-@app.cell
-def _(mo):
-    run_botpsy_skills = mo.ui.run_button(label="3. Run qvac/BotPsy-0.8B + Hermit skills (full harness)")
-    run_botpsy_skills
-    return (run_botpsy_skills,)
-
-
-@app.cell
-def _(dataset, limit, mo, root, run_botpsy_skills, run_eval_cmd, torch, use_hermit_router):
-    if not run_botpsy_skills.value:
-        _out = mo.md("Idle — press **3. Run qvac/BotPsy-0.8B + Hermit skills (full harness)** to run.")
-    else:
-        _run_stem = "botpsy-0.8b_hermit-full" if use_hermit_router.value else "botpsy-0.8b_hermit-skills"
-        _extra = [
-            "--model",
-            "qvac/BotPsy-0.8B",
-            "--mode",
-            "hermit_skills",
-            "--run-name",
-            _run_stem,
-        ]
-        if use_hermit_router.value:
-            _extra.extend(["--router", "evals/data/routes.json", "--normalize"])
-        else:
-            _extra.append("--no-normalize")
-        _out = run_eval_cmd(
-            mo,
-            root,
-            "evals/baseline.py",
-            _extra,
-            _run_stem,
-            dataset.value,
-            limit.value,
-            torch,
-        )
-    _out
-    return
-
-
-@app.cell
-def _(mo):
-    run_nemotron = mo.ui.run_button(label="4. Run NVIDIA Nemotron-3.5-Decision-8B-BF16 (choice-only)")
-    run_nemotron
-    return (run_nemotron,)
-
-
-@app.cell
-def _(dataset, limit, mo, root, run_eval_cmd, run_nemotron, torch):
-    if not run_nemotron.value:
-        _out = mo.md("Idle — press **4. Run NVIDIA Nemotron-3.5-Decision-8B-BF16 (choice-only)** to run.")
-    else:
-        _out = run_eval_cmd(
-            mo,
-            root,
-            "evals/nemotron_decision.py",
             [
-                "--model",
-                "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16",
+                "--hf-model",
+                "qvac/BotPsy-0.8B",
+                "--mode",
+                "stripped",
+                "--temperature",
+                "0.0",
+                "--presence-penalty",
+                "0.0",
                 "--run-name",
-                "nemotron-3.5-decision-8b",
+                "01_botpsy-base_q4km_stripped-greedy",
             ],
-            "nemotron-3.5-decision-8b",
+            "01_botpsy-base_q4km_stripped-greedy",
             dataset.value,
             limit.value,
+            warmup.value,
+            cache_prompt.value,
+            apply_normalize.value,
             torch,
         )
     _out
@@ -382,47 +292,54 @@ def _(dataset, limit, mo, root, run_eval_cmd, run_nemotron, torch):
 
 @app.cell
 def _(mo):
-    run_botpsy_gguf = mo.ui.run_button(label="5. Run BotPsy-0.8B LoRA GGUF (Q4_K_M, stripped)")
-    run_botpsy_gguf
-    return (run_botpsy_gguf,)
+    run_lora_stripped = mo.ui.run_button(label="2. Track A — BotPsy-0.8B LoRA (Q4_K_M, stripped, T=0.0)")
+    run_lora_stripped
+    return (run_lora_stripped,)
 
 
 @app.cell
 def _(
+    apply_normalize,
+    cache_prompt,
     dataset,
     gguf_bucket,
     gguf_local_path,
-    gguf_normalize,
     limit,
     mo,
     root,
-    run_botpsy_gguf,
-    run_eval_cmd,
+    run_bench_cmd,
+    run_lora_stripped,
     torch,
+    warmup,
 ):
-    if not run_botpsy_gguf.value:
-        _out = mo.md("Idle — press **5. Run BotPsy-0.8B LoRA GGUF (Q4_K_M, stripped)** to evaluate the quantized GGUF.")
+    if not run_lora_stripped.value:
+        _out = mo.md("Idle — press **2** to run `BotPsy-0.8B LoRA (Q4_K_M, stripped, T=0.0)`.")
     else:
-        _run_stem = "botpsy-0.8b-lora_gguf-q4km"
         _extra = [
             "--hf-bucket",
             gguf_bucket.value.strip(),
+            "--mode",
+            "stripped",
+            "--temperature",
+            "0.0",
+            "--presence-penalty",
+            "0.0",
             "--run-name",
-            _run_stem,
-            "--normalize" if gguf_normalize.value else "--no-normalize",
+            "02_botpsy-lora_q4km_stripped-greedy",
         ]
         if gguf_local_path.value.strip():
             _extra.extend(["--gguf", gguf_local_path.value.strip()])
-        _out = run_eval_cmd(
+        _out = run_bench_cmd(
             mo,
             root,
-            "evals/botpsy_gguf_eval.py",
             _extra,
-            _run_stem,
+            "02_botpsy-lora_q4km_stripped-greedy",
             dataset.value,
             limit.value,
+            warmup.value,
+            cache_prompt.value,
+            apply_normalize.value,
             torch,
-            require_cuda=True,
         )
     _out
     return
@@ -430,86 +347,180 @@ def _(
 
 @app.cell
 def _(mo):
-    run_all_btn = mo.ui.run_button(label="6. Run ALL 5 models in parallel + Compare (one click)")
-    run_all_btn
-    return (run_all_btn,)
+    run_base_full = mo.ui.run_button(label="3. Track B — BotPsy-0.8B Base (Q4_K_M, Hermit Full Harness, T=0.3)")
+    run_base_full
+    return (run_base_full,)
+
+
+@app.cell
+def _(apply_normalize, cache_prompt, dataset, limit, mo, root, run_base_full, run_bench_cmd, torch, warmup):
+    if not run_base_full.value:
+        _out = mo.md("Idle — press **3** to run `BotPsy-0.8B Base (Q4_K_M, Hermit Full Harness, T=0.3, pp=1.5)`.")
+    else:
+        _out = run_bench_cmd(
+            mo,
+            root,
+            [
+                "--hf-model",
+                "qvac/BotPsy-0.8B",
+                "--mode",
+                "hermit_full",
+                "--temperature",
+                "0.3",
+                "--presence-penalty",
+                "1.5",
+                "--run-name",
+                "03_botpsy-base_q4km_hermit-full",
+            ],
+            "03_botpsy-base_q4km_hermit-full",
+            dataset.value,
+            limit.value,
+            warmup.value,
+            cache_prompt.value,
+            apply_normalize.value,
+            torch,
+        )
+    _out
+    return
+
+
+@app.cell
+def _(mo):
+    run_lora_t03 = mo.ui.run_button(label="4. Track B — BotPsy-0.8B LoRA (Q4_K_M, stripped, T=0.3, pp=1.5)")
+    run_lora_t03
+    return (run_lora_t03,)
 
 
 @app.cell
 def _(
+    apply_normalize,
+    cache_prompt,
     dataset,
     gguf_bucket,
     gguf_local_path,
-    gguf_normalize,
     limit,
     mo,
     root,
-    run_all_btn,
-    run_eval_cmd,
+    run_bench_cmd,
+    run_lora_t03,
+    torch,
+    warmup,
+):
+    if not run_lora_t03.value:
+        _out = mo.md("Idle — press **4** to run `BotPsy-0.8B LoRA (Q4_K_M, stripped, T=0.3, pp=1.5)`.")
+    else:
+        _extra = [
+            "--hf-bucket",
+            gguf_bucket.value.strip(),
+            "--mode",
+            "stripped",
+            "--temperature",
+            "0.3",
+            "--presence-penalty",
+            "1.5",
+            "--run-name",
+            "04_botpsy-lora_q4km_stripped-t03",
+        ]
+        if gguf_local_path.value.strip():
+            _extra.extend(["--gguf", gguf_local_path.value.strip()])
+        _out = run_bench_cmd(
+            mo,
+            root,
+            _extra,
+            "04_botpsy-lora_q4km_stripped-t03",
+            dataset.value,
+            limit.value,
+            warmup.value,
+            cache_prompt.value,
+            apply_normalize.value,
+            torch,
+        )
+    _out
+    return
+
+
+@app.cell
+def _(mo):
+    run_all_seq = mo.ui.run_button(label="5. Run ALL 4 Apples-to-Apples Q4_K_M benchmarks SEQUENTIALLY + Compare")
+    run_all_seq
+    return (run_all_seq,)
+
+
+@app.cell
+def _(
+    apply_normalize,
+    cache_prompt,
+    dataset,
+    gguf_bucket,
+    gguf_local_path,
+    limit,
+    mo,
+    root,
+    run_all_seq,
+    run_bench_cmd,
     run_logged,
     sys,
     torch,
-    use_hermit_router,
+    warmup,
 ):
-    from concurrent.futures import ThreadPoolExecutor
-
-    if not run_all_btn.value:
+    if not run_all_seq.value:
         _out = mo.md(
-            "Idle — press **6. Run ALL 5 models in parallel + Compare (one click)** to run all 5 models simultaneously on GPU and build the final table."
+            "Idle — press **5** to run all 4 `llama.cpp Q4_K_M` benchmarks **sequentially** (1 server at a time for exclusive GPU HBM bandwidth) and generate the unified comparison."
         )
     elif not torch.cuda.is_available():
         _out = mo.callout(mo.md("CUDA is not available in this kernel."), kind="warn")
     else:
-        _vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024**3)
-        _workers = 5 if _vram_gb >= 32.0 else 1
-        print(
-            f"Launching 5 runs with max_workers={_workers} (GPU VRAM: {_vram_gb:.1f} GB)...",
-            flush=True,
-        )
-
-        _hermit_stem = "botpsy-0.8b_hermit-full" if use_hermit_router.value else "botpsy-0.8b_hermit-skills"
-        _hermit_args = ["--model", "qvac/BotPsy-0.8B", "--mode", "hermit_skills", "--run-name", _hermit_stem]
-        if use_hermit_router.value:
-            _hermit_args.extend(["--router", "evals/data/routes.json", "--normalize"])
-        else:
-            _hermit_args.append("--no-normalize")
-
-        _gguf_args = [
-            "--hf-bucket",
-            gguf_bucket.value.strip(),
-            "--run-name",
-            "botpsy-0.8b-lora_gguf-q4km",
-            "--normalize" if gguf_normalize.value else "--no-normalize",
-        ]
+        _lora_base = ["--hf-bucket", gguf_bucket.value.strip()]
         if gguf_local_path.value.strip():
-            _gguf_args.extend(["--gguf", gguf_local_path.value.strip()])
+            _lora_base.extend(["--gguf", gguf_local_path.value.strip()])
 
         _jobs = [
-            ("1/5 Qwen3.5-0.8B (menu)", "evals/baseline.py", ["--model", "Qwen/Qwen3.5-0.8B", "--mode", "menu", "--run-name", "qwen3.5-0.8b_menu"], "qwen3.5-0.8b_menu"),
-            ("2/5 BotPsy-0.8B (menu)", "evals/baseline.py", ["--model", "qvac/BotPsy-0.8B", "--mode", "menu", "--run-name", "botpsy-0.8b_menu"], "botpsy-0.8b_menu"),
-            ("3/5 BotPsy-0.8B + Hermit skills", "evals/baseline.py", _hermit_args, _hermit_stem),
-            ("4/5 Nemotron-3.5-Decision-8B", "evals/nemotron_decision.py", ["--model", "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16", "--run-name", "nemotron-3.5-decision-8b"], "nemotron-3.5-decision-8b"),
-            ("5/5 BotPsy-0.8B LoRA GGUF (Q4_K_M, CUDA)", "evals/botpsy_gguf_eval.py", _gguf_args, "botpsy-0.8b-lora_gguf-q4km"),
+            (
+                "1/4 Track A: BotPsy-0.8B Base (Q4_K_M, stripped, T=0.0)",
+                ["--hf-model", "qvac/BotPsy-0.8B", "--mode", "stripped", "--temperature", "0.0", "--presence-penalty", "0.0", "--run-name", "01_botpsy-base_q4km_stripped-greedy"],
+                "01_botpsy-base_q4km_stripped-greedy",
+            ),
+            (
+                "2/4 Track A: BotPsy-0.8B LoRA (Q4_K_M, stripped, T=0.0)",
+                [*_lora_base, "--mode", "stripped", "--temperature", "0.0", "--presence-penalty", "0.0", "--run-name", "02_botpsy-lora_q4km_stripped-greedy"],
+                "02_botpsy-lora_q4km_stripped-greedy",
+            ),
+            (
+                "3/4 Track B: BotPsy-0.8B Base (Q4_K_M, Hermit Full Harness, T=0.3)",
+                ["--hf-model", "qvac/BotPsy-0.8B", "--mode", "hermit_full", "--temperature", "0.3", "--presence-penalty", "1.5", "--run-name", "03_botpsy-base_q4km_hermit-full"],
+                "03_botpsy-base_q4km_hermit-full",
+            ),
+            (
+                "4/4 Track B: BotPsy-0.8B LoRA (Q4_K_M, stripped, T=0.3)",
+                [*_lora_base, "--mode", "stripped", "--temperature", "0.3", "--presence-penalty", "1.5", "--run-name", "04_botpsy-lora_q4km_stripped-t03"],
+                "04_botpsy-lora_q4km_stripped-t03",
+            ),
         ]
 
-        def _exec_job(job):
-            label, script, extra, stem = job
-            print(f"[START] {label}", flush=True)
-            res = run_eval_cmd(mo, root, script, extra, stem, dataset.value, limit.value, torch, require_cuda=True)
-            print(f"[DONE]  {label}", flush=True)
-            return label, res
-
-        with ThreadPoolExecutor(max_workers=_workers) as _pool:
-            _results = list(_pool.map(_exec_job, _jobs))
-
         _sections = []
-        for _label, _res in _results:
+        for _label, _extra, _stem in _jobs:
+            print(f"\n========== [SEQUENTIAL] {_label} ==========", flush=True)
+            _res = run_bench_cmd(
+                mo,
+                root,
+                _extra,
+                _stem,
+                dataset.value,
+                limit.value,
+                warmup.value,
+                cache_prompt.value,
+                apply_normalize.value,
+                torch,
+            )
             _sections.append(mo.md(f"### {_label}"))
             _sections.append(_res)
 
-        print("\n========== Building comparison table ==========", flush=True)
-        _code, _tail = run_logged([sys.executable, "evals/compare.py", "--results-dir", "evals/results"], cwd=root)
-        _cmp_path = root / "evals" / "results" / "comparison.md"
+        print("\n========== Building Apples-to-Apples Comparison ==========", flush=True)
+        _code, _tail = run_logged(
+            [sys.executable, "evals/compare.py", "--results-dir", "evals/results_fair"],
+            cwd=root,
+        )
+        _cmp_path = root / "evals" / "results_fair" / "comparison.md"
         if _code == 0 and _cmp_path.is_file():
             _sections.append(mo.md("---"))
             _sections.append(mo.md(_cmp_path.read_text(encoding="utf-8")))
@@ -522,7 +533,7 @@ def _(
 
 @app.cell
 def _(mo):
-    compare_btn = mo.ui.run_button(label="Compare all completed runs")
+    compare_btn = mo.ui.run_button(label="Compare all completed Q4_K_M runs")
     compare_btn
     return (compare_btn,)
 
@@ -530,60 +541,18 @@ def _(mo):
 @app.cell
 def _(compare_btn, mo, root, run_logged, sys):
     if not compare_btn.value:
-        _out = mo.md("Press **Compare all completed runs** after running one or more models above.")
+        _out = mo.md("Press **Compare all completed Q4_K_M runs** to view the unified tables.")
     else:
         _code, _tail = run_logged(
-            [sys.executable, "evals/compare.py", "--results-dir", "evals/results"],
+            [sys.executable, "evals/compare.py", "--results-dir", "evals/results_fair"],
             cwd=root,
         )
-        _cmp_path = root / "evals" / "results" / "comparison.md"
+        _cmp_path = root / "evals" / "results_fair" / "comparison.md"
         if _code != 0 or not _cmp_path.is_file():
             _out = mo.callout(mo.md(f"Comparison failed:\n\n```\n{_tail}\n```"), kind="warn")
         else:
             _out = mo.md(_cmp_path.read_text(encoding="utf-8"))
     _out
-    return
-
-
-@app.cell
-def _(mo):
-    upload = mo.ui.run_button(label="Upload results to a private Hugging Face dataset")
-    upload
-    return (upload,)
-
-
-@app.cell
-def _(mo, os, root, upload):
-    if not upload.value:
-        _upload_out = mo.md(
-            "Upload is optional. Without `HF_TOKEN` and `HERMIT_EVALS_HF_REPO`, download the files under `evals/results/` before the session ends."
-        )
-    else:
-        _token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
-        _repo_id = os.environ.get("HERMIT_EVALS_HF_REPO")
-        _results = root / "evals" / "results"
-        if not _token or not _repo_id:
-            _upload_out = mo.callout(
-                mo.md(
-                    "Set `HF_TOKEN` (or `HUGGING_FACE_HUB_TOKEN`) and `HERMIT_EVALS_HF_REPO` in the environment. Do not paste a token into a cell."
-                ),
-                kind="warn",
-            )
-        elif not any(_results.glob("*.jsonl")):
-            _upload_out = mo.md("There are no results yet. Run at least one model first.")
-        else:
-            from huggingface_hub import HfApi
-
-            _api = HfApi(token=_token)
-            _api.create_repo(_repo_id, repo_type="dataset", private=True, exist_ok=True)
-            _api.upload_folder(
-                repo_id=_repo_id,
-                repo_type="dataset",
-                folder_path=str(_results),
-                ignore_patterns=[".gitkeep"],
-            )
-            _upload_out = mo.md(f"Uploaded results to private dataset `{_repo_id}`.")
-    _upload_out
     return
 
 
