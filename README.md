@@ -1,8 +1,10 @@
 # hermit-evals
 
-**On-device tool-routing LoRA (`qvac/BotPsy-0.8B` → `510 MB` `Q4_K_M` GGUF).** Distilled Hermit's full harness into a single-pass `Q4_K_M` GGUF (`enable_thinking=False`, `1,913` synthetic bilingual examples): **`99.3%` choice / `98.6%` full** at **`108ms` mean (`91ms` p50)** — **`+11.5 pp`** and **`6.1×–8.6×` faster** than `BotPsy + Full Harness` on the same `llama.cpp` CUDA `Q4_K_M` engine.
+**BotPsy-0.8B tool-routing LoRA** · merged Q4_K_M GGUF (~510 MiB). On a desktop RTX PRO 6000 the reported Python benchmark goes from **122/140 to 138/140** normalized first actions and **929 to 153 ms** mean latency (**6.1×**) at matched sampling. Greedy LoRA reached **108 ms** (8.6× vs the sampled baseline). These are different system configurations, not Android measurements or a causal estimate of LoRA alone.
 
-## 1. 5-Model Benchmark (140 Cases, RTX PRO 6000, Sequential)
+**[New official A/B notebook and setup](docs/official-ab.md)** · two sequential runs, pinned upstream TypeScript harness and stock IMAT GGUF vs one-shot LoRA, both using upstream chat/tools and scoring. No measured results from this new protocol are claimed below.
+
+## 1. Historical desktop results (140 cases, RTX PRO 6000)
 
 | Model | Engine / Quant | Mode | `core40` | `blind100` | Total Choice | Total Full | Mean / p50 / p99 |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -12,9 +14,9 @@
 | `Qwen/Qwen3.5-0.8B` | PyTorch (`BF16`) | `menu` | 65.0% / 60.0% | 56.0% / 37.0% | 58.6% | 43.6% | 841ms / 441ms / 1.35s |
 | `qvac/BotPsy-0.8B` (base) | PyTorch (`BF16`) | `menu` | 50.0% / 25.0% | 46.0% / 16.0% | 47.1% | 18.6% | 768ms / 618ms / 4.51s |
 
-*All runs executed strictly sequentially (1 model loaded at a time for exclusive HBM bandwidth). `BotPsy Full` and `BotPsy LoRA` share the exact same `llama-server` CUDA (`-ngl 99 -fa on`), `Q4_K_M` quantizer (`--no-mtp`), 5-req warmup, `cache_prompt=True`, and `skill.normalize` across all 10 skills.*
+The Q4 runs are reported as sequential with CUDA llama-server, five warmups and prompt caching. Here `hermit_full` means **the Python approximation** in `evals/gguf_bench.py` with precomputed routes, a reconverted base GGUF and Python argument normalization. It is not upstream's TypeScript harness. Complete paired Q4 traces, exact build and artifact hashes are needed to independently verify these timings.
 
-### Controlled Inference Engineering Telemetry (`llama.cpp` CUDA `Q4_K_M`, 1-to-1)
+### Reported inference telemetry (`llama.cpp` CUDA `Q4_K_M`)
 
 | Track & Run | Sampling | Choice / Full | Mean / p50 / p95 / p99 | Prefill (`prompt_ms`) | Decode (`tok/s`) | TPOT | Mean Gen Tok | KV Hit % |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -23,7 +25,7 @@
 | **Track B (Harness):** `Base Q4_K_M` (`hermit_full`) | `T=0.3, pp=1.5` | 87.9% / 87.1% | 929ms / 1.06s / 1.63s / 2.52s | 44.8ms | 297.6 | 3.36ms | 278.1 | 74.2% |
 | **Track B (LoRA):** `LoRA Q4_K_M` (`stripped`) | `T=0.3, pp=1.5` | **99.3% / 98.6%** | **153ms / 125ms / 289ms / 305ms** | **33.2ms** | **319.6** | **3.13ms** | **37.3** | 51.2% |
 
-*Why two LoRA rows?* `T=0.3, pp=1.5` matches `hermit_full` sampling 1-to-1 (`6.1×` faster solely from cutting `<think>` from `278.1` → `37.3` generated tokens at identical `~300 tok/s`). `T=0.0, pp=0.0` shows that dropping `presence_penalty` (unneeded without `<think>`) removes CPU sampler overhead over the 248k vocab, raising decode throughput from `319` → **`496 tok/s`** (`2.02 ms/tok` TPOT) with zero accuracy change.
+**Why two LoRA rows?** Track B holds sampling fixed while changing the model and pipeline. Generated tokens (278.1 → 37.3) include all phases, not just thinking, and are averaged only over generating cases. Prompt length, routing, number of requests and cache reuse can also affect latency. Greedy decoding changes temperature, top-k, top-p and presence penalty together. The throughput difference cannot be attributed to a single sampler setting. Equal aggregate accuracy does not establish identical per-case behavior.
 
 ### Choice Accuracy by Family
 
@@ -52,7 +54,7 @@
 | Round 2 (1,800) | `1,440 / 360` | `42` | `0.1942` | `92.5%` | `86.0% / 86.0%` | `time` hit `100%`; `11/14` fails were missing `read_messages`-before-reply (`8`) + `decline` (`3`) |
 | **Round 3 (1,913)** | **`1,530 / 383`** | **`123`** | **`0.1039`** | **`100.0%`** | **`99.0% / 98.0%`** | +240 synthetic `messaging`/`decline` rows, filtered strictly by Decision-8B (`93.8%` exact agreement) |
 
-*Data hygiene & contamination audit:* Fuzzy + normalized string audit of `dataset/all_2040.jsonl` vs. `evals/data/` finds `5` generic normalized matches (e.g., `"hola"`, `"¿qué tengo mañana?"`) and `~7` near-duplicate templates (`~0.5%` of train). Excluding all `12` overlapping/similar eval cases, the LoRA scores **`126 / 128` (`98.4%`)** on strictly disjoint cases. Because Round 2's error breakdown on `blind100` guided Round 3's augmentation, `blind100` functions as a dev/validation set (consistent with upstream's caveat that public `blind100` is dev data).
+**Data provenance.** According to the experiment author, Round 3 augmentation was guided by training examples, not `blind100`. Nemotron filtered the synthetic candidates for action-label agreement. The public evaluation bank was not used for training; it is public, so future generalization claims should use a fresh private set. The 2,040 candidates and the checked-in 1,632/408 Parquet split are not evidence of exact membership in the reported 1,530/383 filtered split. An independently reproducible overlap analysis still requires filtered IDs, the matching rules, exclusions and per-case verdicts. No disjoint-subset score is claimed here.
 
 ---
 
@@ -67,7 +69,7 @@
 | **Filter (Single Judge)** | `NVIDIA-Nemotron-3.5-Decision-8B-BF16` via `AutoModelForDecision` (`1,913/2,040` kept; 10 mislabeled rows audited & fixed in `dataset/all_2040.jsonl`) |
 | **Quantization & Artifact** | BF16 merge → F16 (`--no-mtp`, `1,446.5 MB`) → `Q4_K_M` (**`509.94 MB`**; CUDA `496.2 t/s`, CPU `268.3 t/s` prefill / `84.8 t/s` decode) |
 
-Download the exported GGUF, BF16 adapter, and eval traces:
+Download the exported GGUF, BF16 adapter and available evaluation artifacts (not the complete paired Q4 traces):
 
 ```powershell
 hf sync hf://buckets/ABE2323/botpsy-0.8b-LoRA ./botpsy-0.8b-LoRA
@@ -89,9 +91,13 @@ hf sync hf://buckets/ABE2323/botpsy-0.8b-LoRA ./botpsy-0.8b-LoRA
 git clone https://github.com/Abraham2106/hermit-evals.git && cd hermit-evals
 ./setup.sh            # or .\setup.ps1 on Windows (creates .venv, validates bank, dry-runs scorer)
 
-# Apples-to-apples sequential llama.cpp Q4_K_M benchmark (Base vs LoRA, CUDA -ngl 99 -fa on)
+# Historical Python approximation only. Activate .venv, install CUDA torch and:
+source .venv/bin/activate
+uv pip install -r evals/requirements-baseline.txt sentencepiece protobuf
+# Use an empty directory; install matching llama.cpp converter dependencies as needed.
+# Same sampling for both arms (Track B):
 python evals/gguf_bench.py --hf-model qvac/BotPsy-0.8B --mode hermit_full --temperature 0.3 --presence-penalty 1.5 --run-name botpsy-base_q4km_hermit-full --results-dir evals/results_fair
-python evals/gguf_bench.py --hf-bucket hf://buckets/ABE2323/botpsy-0.8b-LoRA --mode stripped --temperature 0.0 --presence-penalty 0.0 --run-name botpsy-lora_q4km_stripped-greedy --results-dir evals/results_fair
+python evals/gguf_bench.py --hf-bucket hf://buckets/ABE2323/botpsy-0.8b-LoRA --mode stripped --temperature 0.3 --presence-penalty 1.5 --run-name botpsy-lora_q4km_stripped-t03 --results-dir evals/results_fair
 python evals/compare.py --results-dir evals/results_fair
 ```
 
