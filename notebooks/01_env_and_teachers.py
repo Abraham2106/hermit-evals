@@ -35,21 +35,21 @@ def _():
 
     mo.md(
         """
-        # Notebook 1: Environment Check & Teacher/Decision Smoke Test (`nb1-v7-cutlass-480`)
+        # Notebook 1: Environment Check & Teacher/Decision Smoke Test (`nb1-v8-molab-verified`)
 
         **Required Molab setup (vLLM 0.36.0+ nightly + `nvidia-cutlass-dsl[cu13]==4.8.0`):**
         - **Option A (Molab Packages panel — cube icon in left sidebar):** paste this line, click **Add**, then **Menu → Restart kernel**:
           ```
-          --extra-index-url=https://wheels.vllm.ai/nightly --torch-backend=auto vllm nvidia-cutlass-dsl[cu13]==4.8.0
+          --extra-index-url=https://wheels.vllm.ai/nightly --prerelease=allow --index-strategy=unsafe-best-match --torch-backend=auto vllm>=0.36.0.dev0 nvidia-cutlass-dsl[cu13]==4.8.0
           ```
         - **Option B (One-click button below):** click **Install / Repair vLLM Nightly + cutlass-dsl 4.8.0** in the Preflight cell, wait for it to finish, then **Menu → Restart kernel**.
 
-        *(Per [NVIDIA's Molab docs](https://docs.nvidia.com/datascience/deployment/26.12/platforms/molab/) and [vLLM GPU install docs](https://github.com/vllm-project/vllm/blob/main/docs/getting_started/installation/gpu.cuda.inc.md): uses `uv` so `--extra-index-url=https://wheels.vllm.ai/nightly` takes priority and installs `vllm 0.36.0rc1.dev*` + `torch 2.14.0` + `flashinfer-python 0.7.7` while keeping `transformers >=5.18.0,<5.28.0`.)*
+        *(Per [NVIDIA's Molab docs](https://docs.nvidia.com/datascience/deployment/26.12/platforms/molab/) and [vLLM GPU install docs](https://github.com/vllm-project/vllm/blob/main/docs/getting_started/installation/gpu.cuda.inc.md): uses `uv` with `--prerelease=allow` so `--extra-index-url=https://wheels.vllm.ai/nightly` installs `vllm 0.36.0rc1.dev*` + `torch 2.14.0` + `flashinfer-python 0.7.7` while keeping `transformers >=5.18.0,<5.28.0`.)*
 
         **All 3 models run natively in vLLM (`>= 0.36.0`):**
-        1. **Qwen4** (`Qwen/Qwen4-35B-A3B-FP8`, `Qwen4MoeForConditionalGeneration`): 39.7 GB GPU weights + 20.5 GB N-gram table offloaded to host RAM, native NVFP4 KV cache (`kv_cache_dtype="nvfp4"`), FP8 QSA indexer KV (`attention_config={"indexer_kv_dtype": "fp8"}`), `language_model_only=True`, `enable_prefix_caching=True`, recipe thinking sampling (`temp=1.0, top_p=0.95, top_k=20`, `reasoning_effort="low"`).
+        1. **Qwen4** (`Qwen/Qwen4-35B-A3B-FP8`, `Qwen4MoeForConditionalGeneration`): 39.7 GB GPU weights + 20.5 GB N-gram table offloaded to host RAM, native NVFP4 KV cache (`kv_cache_dtype="nvfp4"`), FP8 QSA indexer KV (`attention_config={"indexer_kv_dtype": "fp8"}`), `VLLM_USE_DEEP_GEMM=0` (Triton MoE experts, avoiding Molab `nvcc` CCCL header mismatch), `language_model_only=True`, `enable_prefix_caching=True`, recipe thinking sampling (`temp=1.0, top_p=0.95, top_k=20`, `reasoning_effort="low"`).
         2. **Bolt** (`nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`, `Gemma4ForConditionalGeneration`): ~15.5 GB BF16, `language_model_only=True`.
-        3. **Decision** (`nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4`, `NemotronForDecision`): ~7.1 GB NVFP4, `max_num_batched_tokens=MAX_MODEL_LEN`, in-process 12-way logprob scoring via `DecisionConfig.prepare_inputs`.
+        3. **Decision** (`nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16`, `NemotronForDecision`): ~16 GB BF16 (avoids FlashInfer NVFP4 JIT `nvcc` CCCL mismatch on Molab CUDA 13), `max_num_batched_tokens=MAX_MODEL_LEN`, in-process 12-way logprob scoring via `DecisionConfig.prepare_inputs`.
         4. **Fail-fast preflight:** Stops immediately if `vllm < 0.36` or any of the 3 architectures is missing (`ALLOW_TRANSFORMERS_FALLBACK = False` by default; explicit opt-in only).
         5. **Fast smoke toggle (`FAST_SMOKE = True`):** Runs 2 bilingual prompts (`max_tokens=256`) end-to-end through all 3 stages + saving JSONL/manifest in minutes; set `FAST_SMOKE = False` for the full 20-prompt run.
         """
@@ -72,6 +72,15 @@ def _():
     import time
     from pathlib import Path
     from typing import Any
+
+    # Avoid Molab CUDA 13 nvcc/CCCL header mismatch in vendored deep_gemm and FlashInfer sampler JIT.
+    os.environ.setdefault("VLLM_USE_DEEP_GEMM", "0")
+    os.environ.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")
+
+    # Ensure venv nvidia-cutlass-dsl 4.8.0 (dsl_packages) takes precedence over base-image 4.4.2 (python_packages).
+    _venv_dsl = Path(sys.prefix) / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages" / "nvidia_cutlass_dsl" / "dsl_packages"
+    if _venv_dsl.is_dir() and str(_venv_dsl) not in sys.path:
+        sys.path.insert(0, str(_venv_dsl))
 
     return (
         Any,
@@ -101,11 +110,11 @@ def _(Path, mo, os):
                 _k, _v = _s.split("=", 1)
                 os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 
-    NB1_VERSION = "nb1-v7-cutlass-480"
+    NB1_VERSION = "nb1-v8-molab-verified"
     MIN_VLLM_VERSION = (0, 36)
-    MOLAB_PACKAGES_PANEL_LINE = "--extra-index-url=https://wheels.vllm.ai/nightly --torch-backend=auto vllm nvidia-cutlass-dsl[cu13]==4.8.0"
+    MOLAB_PACKAGES_PANEL_LINE = "--extra-index-url=https://wheels.vllm.ai/nightly --prerelease=allow --index-strategy=unsafe-best-match --torch-backend=auto vllm>=0.36.0.dev0 nvidia-cutlass-dsl[cu13]==4.8.0"
     VLLM_NIGHTLY_INSTALL_CMD = (
-        "uv pip install -U vllm 'nvidia-cutlass-dsl[cu13]==4.8.0' --torch-backend=auto --extra-index-url https://wheels.vllm.ai/nightly\n"
+        "uv pip install --prerelease=allow --index-strategy unsafe-best-match -U 'vllm>=0.36.0.dev0' 'nvidia-cutlass-dsl[cu13]==4.8.0' --torch-backend=auto --extra-index-url https://wheels.vllm.ai/nightly\n"
         "vllm download-kernels"
     )
 
@@ -125,18 +134,19 @@ def _(Path, mo, os):
     BOLT_ARCH = "Gemma4ForConditionalGeneration"
     BOLT_REVISION = "main"
 
-    DECISION_REPO = "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4"
+    # BF16 Decision-8B avoids FlashInfer NVFP4 JIT nvcc/CCCL mismatch on Molab CUDA 13 and runs natively in vLLM (~3s init).
+    DECISION_REPO = "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16"
     DECISION_BF16_FALLBACK_REPO = "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16"
     DECISION_ARCH = "NemotronForDecision"
     DECISION_REVISION = "main"
 
     # === VRAM Plan on RTX PRO 6000 Blackwell (94.97 GB GPU + host RAM for 20.5 GB Qwen4 N-gram table) ===
     # Sequential (default, CO_RESIDENT=False): each model gets > 45-80 GB free VRAM with clean unload between stages.
-    # Co-resident (CO_RESIDENT=True): 0.52 + 0.22 + 0.14 = 0.88 (~83.6 GB cap, ~11.4 GB free headroom).
+    # Co-resident (CO_RESIDENT=True): 0.52 + 0.22 + 0.22 = 0.96 (prefer sequential).
     CO_RESIDENT = False
     QWEN4_GPU_MEM_UTIL = 0.52  # ~49.4 GB cap (39.7 GB FP8 weights + NVFP4 KV cache)
     BOLT_GPU_MEM_UTIL = 0.22  # ~20.9 GB cap (15.5 GB BF16 weights + KV cache)
-    DECISION_GPU_MEM_UTIL = 0.14  # ~13.3 GB cap (7.1 GB NVFP4 weights + overhead)
+    DECISION_GPU_MEM_UTIL = 0.22  # ~20.9 GB cap (16 GB BF16 weights + overhead)
     MAX_MODEL_LEN = 4096
     VLLM_ENFORCE_EAGER = True  # Fast startup for smoke tests; set False for steady-state throughput
 
@@ -341,7 +351,7 @@ def _(
         f"- **Packages:** `vllm={_vllm_ver}` (need `>={MIN_VLLM_VERSION[0]}.{MIN_VLLM_VERSION[1]}`) | "
         f"`torch={env_info['torch']}` | `transformers={env_info['transformers']}` | `flashinfer={env_info['flashinfer_python']}`\n"
         f"- **VRAM Plan (`{'co-resident' if CO_RESIDENT else 'sequential'}`):** "
-        f"Qwen4 FP8 `util={QWEN4_GPU_MEM_UTIL}` (~{_q_cap} GB) | Bolt BF16 `util={BOLT_GPU_MEM_UTIL}` (~{_b_cap} GB) | Decision NVFP4 `util={DECISION_GPU_MEM_UTIL}` (~{_d_cap} GB)\n\n"
+        f"Qwen4 FP8 `util={QWEN4_GPU_MEM_UTIL}` (~{_q_cap} GB) | Bolt BF16 `util={BOLT_GPU_MEM_UTIL}` (~{_b_cap} GB) | Decision BF16 `util={DECISION_GPU_MEM_UTIL}` (~{_d_cap} GB)\n\n"
         "| Model | Architecture | Native in installed vLLM? |\n"
         "| --- | --- | --- |\n"
         f"| `qwen4` | `{QWEN4_ARCH}` | {'YES' if vllm_native['qwen4'] else 'MISSING'} |\n"
@@ -394,8 +404,11 @@ def _(Path, install_vllm_btn, mo, shutil, subprocess, sys):
                 "install",
                 "--python",
                 sys.executable,
+                "--prerelease=allow",
+                "--index-strategy",
+                "unsafe-best-match",
                 "-U",
-                "vllm",
+                "vllm>=0.36.0.dev0",
                 "nvidia-cutlass-dsl[cu13]==4.8.0",
                 "--torch-backend=auto",
                 "--extra-index-url",
@@ -860,35 +873,38 @@ def _(
     def _make_vllm_decision_scorer(repo_id: str, rev: str, mem_util: float):
         from transformers.decision import DecisionConfig, label_token_ids
         from vllm import LLM, SamplingParams
+        from vllm.entrypoints.openai.decisions.strategies import NemotronDecisionPrompt, _nemotron_dumps
         from vllm.inputs import TokensPrompt
 
-        dec_tok = AutoTokenizer.from_pretrained(repo_id, revision=rev, token=HF_TOKEN)
         dec_cfg = DecisionConfig.from_pretrained(repo_id, revision=rev, token=HF_TOKEN)
         dec_llm = LLM(
             model=repo_id,
             revision=rev,
+            dtype="bfloat16",
             max_model_len=MAX_MODEL_LEN + 1,
             max_num_batched_tokens=MAX_MODEL_LEN,
             gpu_memory_utilization=mem_util,
             enforce_eager=VLLM_ENFORCE_EAGER,
             trust_remote_code=False,
         )
+        dec_tok = dec_llm.get_tokenizer()
+        dec_prompt = NemotronDecisionPrompt(dec_llm.llm_engine.model_config, dec_tok)
+        temp = float(dec_prompt.temperature.get("choice", dec_cfg.temperature.get("choice", 1.0))) or 1.0
 
         def _score_batch(reqs: list[dict]) -> list[dict]:
             prompts_list, meta = [], []
             for req in reqs:
-                inputs, questions = dec_cfg.prepare_inputs(req, dec_tok)[0]
+                _, questions = dec_cfg.prepare_inputs(req, dec_tok)[0]
                 q = questions[0]
-                pids = inputs["input_ids"][0].tolist() if hasattr(inputs["input_ids"], "tolist") else list(inputs["input_ids"][0])
+                pids = dec_prompt.token_ids(_nemotron_dumps(req["state"]), q)
                 lids = list(label_token_ids(dec_tok, tuple(q.labels)))
                 prompts_list.append(TokensPrompt(prompt_token_ids=pids))
                 meta.append((q, lids))
             sp_list = [
-                SamplingParams(max_tokens=1, temperature=0.0, logprobs=max(20, len(lids)), allowed_token_ids=lids)
+                SamplingParams(max_tokens=1, temperature=0.0, logprob_token_ids=lids)
                 for _, lids in meta
             ]
             outs = dec_llm.generate(prompts_list, sp_list, use_tqdm=False)
-            temp = float(dec_cfg.temperature.get("choice", 1.0)) or 1.0
             results = []
             for out, (q, lids) in zip(outs, meta, strict=True):
                 lp_map = out.outputs[0].logprobs[0] if out.outputs[0].logprobs else {}
@@ -1081,7 +1097,7 @@ def _(
     _t0 = time.perf_counter()
     if vllm_native["decision"]:
         decision_engine, decision_scorer_batch = _make_vllm_decision_scorer(decision_repo, DECISION_REVISION, DECISION_GPU_MEM_UTIL)
-        backends_used["decision"] = f"vllm native {DECISION_ARCH} (NVFP4, util={DECISION_GPU_MEM_UTIL})"
+        backends_used["decision"] = f"vllm native {DECISION_ARCH} (BF16, util={DECISION_GPU_MEM_UTIL})"
         engine_reasons["decision"] = f"native `{DECISION_ARCH}` in vLLM {env_info['vllm']}"
     elif ALLOW_TRANSFORMERS_FALLBACK:
         decision_repo = DECISION_BF16_FALLBACK_REPO
