@@ -86,7 +86,7 @@ def _(Path, mo, os):
                 os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 
     # === Configuration & Pinned Revisions (Manifest Variables) ===
-    QWEN4_NVFP4_REPO = "Qwen/Qwen4-35B-A3B-NVFP4"
+    QWEN4_NVFP4_REPO = "nvidia/Qwen4-35B-A3B-NVFP4"
     QWEN4_FP8_REPO = "Qwen/Qwen4-35B-A3B-FP8"
     QWEN4_USE_FP8 = False  # Switch to True if NVFP4 fails or degrades on Blackwell
     QWEN4_REVISION = "main"  # Pin to exact HF commit SHA once downloaded
@@ -543,6 +543,16 @@ def _(
     backends_used = {}
 
     # 1. Load Teacher A: Qwen4-35B-A3B (NVFP4 primary, FP8 switch, llama-cpp-python fallback)
+    mo.stop(
+        (not env_info["has_vllm"]) and not (env_info["has_llama_cpp"] and QWEN4_GGUF_PATH),
+        mo.callout(
+            mo.md(
+                "Cannot load `Qwen4-35B-A3B`: install `vllm` (plus `accelerate` and `transformers==5.27.1`) in the Molab Package Panel, "
+                "or install `llama-cpp-python` and set `QWEN4_GGUF_PATH`."
+            ),
+            kind="danger",
+        ),
+    )
     qwen4_repo = QWEN4_FP8_REPO if QWEN4_USE_FP8 else QWEN4_NVFP4_REPO
     _t0 = time.perf_counter()
     qwen4_engine = None
@@ -558,22 +568,12 @@ def _(
             trust_remote_code=True,
         )
         backends_used["qwen4"] = f"vllm ({'FP8' if QWEN4_USE_FP8 else 'NVFP4'})"
-    elif env_info["has_llama_cpp"] and QWEN4_GGUF_PATH:
+    else:
         from llama_cpp import Llama
 
         qwen4_engine = Llama(model_path=QWEN4_GGUF_PATH, n_gpu_layers=-1, n_ctx=MAX_MODEL_LEN, verbose=False)
         backends_used["qwen4"] = f"llama-cpp-python fallback ({QWEN4_GGUF_PATH})"
         print("[FALLBACK] vLLM unavailable -> loaded Qwen4 via llama-cpp-python.", flush=True)
-    else:
-        mo.stop(
-            True,
-            mo.callout(
-                mo.md(
-                    "Cannot load `Qwen4-35B-A3B`: `vllm` is not installed and no `QWEN4_GGUF_PATH` + `llama-cpp-python` fallback is configured."
-                ),
-                kind="danger",
-            ),
-        )
     load_timings["qwen4_s"] = round(time.perf_counter() - _t0, 2)
     vram_log.append(vram_gb("after_qwen4"))
 
