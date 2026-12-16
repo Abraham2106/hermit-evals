@@ -212,8 +212,8 @@ def ensure_gguf(
         out_f16 = GGUF_CACHE_DIR / f"{slug}-f16.gguf"
 
         conv_env = srv_env.copy()
-        gguf_py = str(llama_repo / "gguf-py")
-        conv_env["PYTHONPATH"] = gguf_py + (":" + conv_env["PYTHONPATH"] if conv_env.get("PYTHONPATH") else "")
+        extra_py = f"{llama_repo}:{llama_repo / 'gguf-py'}"
+        conv_env["PYTHONPATH"] = extra_py + (":" + conv_env["PYTHONPATH"] if conv_env.get("PYTHONPATH") else "")
         print(f"Converting {hf_model} -> F16 GGUF (--no-mtp)...", flush=True)
         subprocess.run(
             [
@@ -226,6 +226,7 @@ def ensure_gguf(
                 "--outfile",
                 str(out_f16),
             ],
+            cwd=str(llama_repo),
             env=conv_env,
             check=True,
         )
