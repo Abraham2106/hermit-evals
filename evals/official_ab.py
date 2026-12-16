@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 import zipfile
+from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -132,6 +133,23 @@ def run_arm(upstream, arm, url, trace, spec):
                    check=True, timeout=3600)
 
 
+def completion_diagnostics(rows):
+    """Sensitivity to final length limits, not a replacement for the native verdict."""
+    reasons = [[t.get("finish_reason") or "unknown" for t in row["traces"]] for row in rows]
+    counts = Counter(reason for case in reasons for reason in case)
+    # Older traces lack raw reasons. Don't present an unobserved rate as zero.
+    known = counts.keys() <= {"length", "stop", "tool_calls"}
+    final = [row for row, case in zip(rows, reasons) if case and case[-1] == "length"]
+    lost = sum(bool(row["correct"]) for row in final)
+    return {
+        "finish_reasons": dict(counts),
+        "any_cut_cases": sum("length" in case for case in reasons) if known else None,
+        "final_cut_cases": len(final) if known else None,
+        "native_pass_with_final_cut": lost if known else None,
+        "pass_without_final_cut": sum(bool(row["correct"]) for row in rows) - lost if known else None,
+    }
+
+
 def replay(directory):
     runs = compare.load_runs(directory)
     if set(runs) != set(ARMS):
@@ -154,6 +172,7 @@ def replay(directory):
         stats["normalization_losses"] = [r["id"] for r in rows if r["raw_correct"] and not r["correct"]]
         stats["p90_latency_s"] = compare._percentile([r["latency_s"] for r in rows], 90)
         stats["calls"] = sum(r["calls"] for r in rows)
+        stats.update(completion_diagnostics(rows))
         verdicts[arm] = {r["id"] for r in rows if r["correct"]}
     summary["paired"] = {"regressions": sorted(verdicts["official"] - verdicts["lora"]),
                          "improvements": sorted(verdicts["lora"] - verdicts["official"])}

@@ -36,6 +36,26 @@ if (arm === "check") {
   process.exit(0);
 }
 assert.ok(["official", "lora"].includes(arm));
+// Hermit's stopOf() falls back to the token count for "tool_calls", which
+// can mark a completed call at the cap as length. Observe the raw reason on
+// this one-arm Node process's local endpoint, without cloning/reparsing bodies
+// or changing the response consumed by the official port.
+const finishReasons = [];
+const originalFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+  const response = await originalFetch(url, init);
+  if (url === endpoint + "/v1/chat/completions" && response.ok) {
+    const read = response.json.bind(response);
+    response.json = async () => {
+      const body = await read();
+      const reason = body.choices?.[0]?.finish_reason;
+      finishReasons.push(typeof reason === "string" ? reason : null);
+      return body;
+    };
+  }
+  return response;
+};
+
 const traces = [];
 const engine = llamaServerEngine(endpoint, traces);
 
@@ -50,6 +70,19 @@ function specialist() {
         tools, toolChoice: "auto", thinking: { enabled: false },
         sampling: profile.sampling, maxTokens: 512,
       });
+      // Some chat templates ignore enable_thinking=false. Don't certify a
+      // non-thinking run if the server actually returned a reasoning block.
+      // Empty BotPsy prefixes are part of the non-thinking training format.
+      const text = res.text.trim().replace(/^(?:<think>\s*<\/think>\s*)+/, "");
+      if (traces[0].reasoning.trim() || text.startsWith("<think>")) {
+        throw new Error("LoRA returned reasoning despite enable_thinking=false; check the GGUF template and server");
+      }
+      // Even a parseable tool call can be a partial generation. Keep the
+      // failed case and its trace in the denominator; never retry it.
+      // b13378 returns "stop" for text, "tool_calls" for calls, and
+      // "length" for limits. Missing or inconsistent reasons fail closed.
+      const expected = res.toolCalls.length ? "tool_calls" : "stop";
+      if (finishReasons[0] !== expected) return { choice: "invalid" };
       const call = res.toolCalls[0];
       if (call) {
         args = call.arguments;
@@ -57,7 +90,6 @@ function specialist() {
             !args || typeof args !== "object" || Array.isArray(args)) return { choice: "invalid" };
         return { choice: call.name };
       }
-      const text = res.text.trim();
       if (!text || text.includes("<tool_call>")) return { choice: "invalid" };
       const unquoted = text.replace(/"[^"]*"|“[^”]*”|«[^»]*»|'[^']*'/g, "");
       const question = /[?？¿]/.test(unquoted) || /^(?:i need (?:to know|more)|could you|necesito|podr[ií]as|puedes)\b/i.test(text);
@@ -83,8 +115,10 @@ const observed = {
 };
 for (const [i, c] of cases.entries()) {
   beforeNormalize = undefined;
-  traces.length = 0;
+  traces.length = finishReasons.length = 0;
   const { results: [result] } = await runEval([c], observed, clock);
+  assert.equal(traces.length, finishReasons.length, "wire response / trace count mismatch");
+  traces.forEach((trace, n) => { trace.finish_reason = finishReasons[n]; });
   if (arm === "lora") assert.equal(traces.length, 1);
   const raw = { choice: result.got.choice, args: beforeNormalize };
   const local = spec.bank[i];
