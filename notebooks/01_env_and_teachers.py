@@ -7,6 +7,7 @@
 #     "accelerate>=1.1.0",
 #     "huggingface-hub>=2.6.0",
 #     "vllm>=0.36.0.dev0",
+#     "nvidia-cutlass-dsl[cu13]==4.8.0",
 #     "tiktoken",
 #     "sentencepiece",
 # ]
@@ -34,14 +35,14 @@ def _():
 
     mo.md(
         """
-        # Notebook 1: Environment Check & Teacher/Decision Smoke Test (`nb1-v6-molab-uv-nightly`)
+        # Notebook 1: Environment Check & Teacher/Decision Smoke Test (`nb1-v7-cutlass-480`)
 
-        **Required Molab setup (vLLM 0.36.0+ nightly — Molab does NOT auto-install PEP 723 headers on open):**
+        **Required Molab setup (vLLM 0.36.0+ nightly + `nvidia-cutlass-dsl[cu13]==4.8.0`):**
         - **Option A (Molab Packages panel — cube icon in left sidebar):** paste this line, click **Add**, then **Menu → Restart kernel**:
           ```
-          --extra-index-url=https://wheels.vllm.ai/nightly --torch-backend=auto vllm
+          --extra-index-url=https://wheels.vllm.ai/nightly --torch-backend=auto vllm nvidia-cutlass-dsl[cu13]==4.8.0
           ```
-        - **Option B (One-click button below):** click **Install vLLM Nightly into this Molab kernel** in the Preflight cell, wait for it to finish, then **Menu → Restart kernel**.
+        - **Option B (One-click button below):** click **Install / Repair vLLM Nightly + cutlass-dsl 4.8.0** in the Preflight cell, wait for it to finish, then **Menu → Restart kernel**.
 
         *(Per [NVIDIA's Molab docs](https://docs.nvidia.com/datascience/deployment/26.12/platforms/molab/) and [vLLM GPU install docs](https://github.com/vllm-project/vllm/blob/main/docs/getting_started/installation/gpu.cuda.inc.md): uses `uv` so `--extra-index-url=https://wheels.vllm.ai/nightly` takes priority and installs `vllm 0.36.0rc1.dev*` + `torch 2.14.0` + `flashinfer-python 0.7.7` while keeping `transformers >=5.18.0,<5.28.0`.)*
 
@@ -100,14 +101,11 @@ def _(Path, mo, os):
                 _k, _v = _s.split("=", 1)
                 os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 
-    # Startup speed & Blackwell stability flags (must be set before importing vllm)
-    os.environ.setdefault("VLLM_FLASHINFER_DISABLE_AUTOTUNE", "1")
-
-    NB1_VERSION = "nb1-v6-molab-uv-nightly"
+    NB1_VERSION = "nb1-v7-cutlass-480"
     MIN_VLLM_VERSION = (0, 36)
-    MOLAB_PACKAGES_PANEL_LINE = "--extra-index-url=https://wheels.vllm.ai/nightly --torch-backend=auto vllm"
+    MOLAB_PACKAGES_PANEL_LINE = "--extra-index-url=https://wheels.vllm.ai/nightly --torch-backend=auto vllm nvidia-cutlass-dsl[cu13]==4.8.0"
     VLLM_NIGHTLY_INSTALL_CMD = (
-        "uv pip install -U vllm --torch-backend=auto --extra-index-url https://wheels.vllm.ai/nightly\n"
+        "uv pip install -U vllm 'nvidia-cutlass-dsl[cu13]==4.8.0' --torch-backend=auto --extra-index-url https://wheels.vllm.ai/nightly\n"
         "vllm download-kernels"
     )
 
@@ -279,7 +277,7 @@ def _(
 
     _ram_total_gb, _ram_avail_gb = _host_ram_gb()
 
-    # Fast CPU-only vLLM ModelRegistry preflight (zero weights loaded)
+    # Fast CPU-only vLLM ModelRegistry + flashinfer/cutlass-dsl preflight (zero weights loaded)
     _vllm_archs: set[str] = set()
     _preflight_err = ""
     if _has_vllm:
@@ -288,7 +286,12 @@ def _(
 
             _vllm_archs = set(ModelRegistry.get_supported_archs())
         except Exception as _exc:
-            _preflight_err = str(_exc)
+            _preflight_err = f"ModelRegistry: {_exc}"
+        if not _preflight_err:
+            try:
+                import flashinfer as _fi  # noqa: F401
+            except Exception as _fi_exc:
+                _preflight_err = f"flashinfer import failed (needs nvidia-cutlass-dsl[cu13]==4.8.0): {_fi_exc}"
 
     vllm_native = {
         "qwen4": QWEN4_ARCH in _vllm_archs,
@@ -322,7 +325,7 @@ def _(
     }
 
     preflight_ok = _vllm_ver_ok and (not _missing_archs) and (not _preflight_err)
-    install_vllm_btn = mo.ui.run_button(label="Install vLLM Nightly into this Molab kernel (uv pip)")
+    install_vllm_btn = mo.ui.run_button(label="Install / Repair vLLM Nightly + cutlass-dsl 4.8.0 (uv pip)")
     _ram_note = (
         f"Host RAM: `{_ram_avail_gb} GB` available / `{_ram_total_gb} GB` total "
         "(Qwen4 FP8 offloads its 20.5 GB N-gram table to host RAM by default)."
@@ -376,7 +379,7 @@ def _(
 
 
 @app.cell
-def _(install_vllm_btn, mo, shutil, subprocess, sys):
+def _(Path, install_vllm_btn, mo, shutil, subprocess, sys):
     _install_view = None
     if install_vllm_btn.value:
         _uv = shutil.which("uv")
@@ -393,6 +396,7 @@ def _(install_vllm_btn, mo, shutil, subprocess, sys):
                 sys.executable,
                 "-U",
                 "vllm",
+                "nvidia-cutlass-dsl[cu13]==4.8.0",
                 "--torch-backend=auto",
                 "--extra-index-url",
                 "https://wheels.vllm.ai/nightly",
@@ -401,13 +405,18 @@ def _(install_vllm_btn, mo, shutil, subprocess, sys):
             _res = subprocess.run(_cmd, capture_output=True, text=True)
             _tail = ((_res.stdout or "") + "\n" + (_res.stderr or "")).strip()[-1800:]
             if _res.returncode == 0:
-                _vllm_bin = shutil.which("vllm")
-                if _vllm_bin:
-                    subprocess.run([_vllm_bin, "download-kernels"], capture_output=True, text=True)
+                _vllm_bin = Path(sys.executable).parent / "vllm"
+                _vllm_exe = str(_vllm_bin) if _vllm_bin.is_file() else shutil.which("vllm")
+                _kern_note = ""
+                if _vllm_exe:
+                    print(f"[INSTALL] Running: {_vllm_exe} download-kernels", flush=True)
+                    _kres = subprocess.run([_vllm_exe, "download-kernels"], capture_output=True, text=True)
+                    _kern_note = f"\n`vllm download-kernels`: exit `{_kres.returncode}`."
                 _install_view = mo.callout(
                     mo.md(
-                        "**vLLM Nightly installed into this Molab kernel!**\n\n"
-                        "Now click **Menu (top-right) → Restart kernel** so Python loads the new `vllm` + `torch 2.14` binaries, then re-run.\n"
+                        "**vLLM Nightly + `nvidia-cutlass-dsl[cu13]==4.8.0` installed into this Molab kernel!**"
+                        + _kern_note
+                        + "\n\nNow click **Menu (top-right) → Restart kernel** so Python loads the updated binaries, then re-run.\n"
                         f"```text\n{_tail}\n```"
                     ),
                     kind="success",
@@ -416,7 +425,7 @@ def _(install_vllm_btn, mo, shutil, subprocess, sys):
                 _install_view = mo.callout(
                     mo.md(
                         f"**Install failed (exit {_res.returncode}):**\n```text\n{_tail}\n```\n"
-                        "If `--torch-backend=auto` failed on Molab, paste `--extra-index-url=https://wheels.vllm.ai/nightly vllm` in the Packages panel instead."
+                        "If `--torch-backend=auto` failed on Molab, paste `--extra-index-url=https://wheels.vllm.ai/nightly vllm nvidia-cutlass-dsl[cu13]==4.8.0` in the Packages panel instead."
                     ),
                     kind="danger",
                 )
@@ -817,9 +826,16 @@ def _(
             "enforce_eager": VLLM_ENFORCE_EAGER,
         }
         try:
-            return LLM(**base_kw, attention_config={"indexer_kv_dtype": "fp8"})
+            return LLM(
+                **base_kw,
+                attention_config={"indexer_kv_dtype": "fp8"},
+                kernel_config={"enable_flashinfer_autotune": False},
+            )
         except TypeError:
-            return LLM(**base_kw)
+            try:
+                return LLM(**base_kw, attention_config={"indexer_kv_dtype": "fp8"})
+            except TypeError:
+                return LLM(**base_kw)
 
     def _load_vllm_bolt():
         from vllm import LLM
