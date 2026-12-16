@@ -90,7 +90,8 @@ def _(Path, mo, os):
     # === Configuration & Pinned Revisions (Manifest Variables) ===
     QWEN4_NVFP4_REPO = "nvidia/Qwen4-35B-A3B-NVFP4"
     QWEN4_FP8_REPO = "Qwen/Qwen4-35B-A3B-FP8"
-    QWEN4_USE_FP8 = False  # Switch to True if NVFP4 fails or degrades on Blackwell
+    QWEN4_USE_FP8 = True  # vLLM v0.30 lacks native Qwen4 linear_attention; FP8 loads directly in transformers v5
+    QWEN4_PREFER_VLLM = False  # Set True only on a vLLM build with native Qwen4MoeForConditionalGeneration support
     QWEN4_REVISION = "main"  # Pin to exact HF commit SHA once downloaded
 
     BOLT_REPO = "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16"
@@ -158,6 +159,7 @@ def _(Path, mo, os):
         QWEN4_GGUF_PATH,
         QWEN4_GPU_MEM_UTIL,
         QWEN4_NVFP4_REPO,
+        QWEN4_PREFER_VLLM,
         QWEN4_REVISION,
         QWEN4_USE_FP8,
         TEACHER_MAX_TOKENS,
@@ -531,6 +533,7 @@ def _(
     QWEN4_GGUF_PATH,
     QWEN4_GPU_MEM_UTIL,
     QWEN4_NVFP4_REPO,
+    QWEN4_PREFER_VLLM,
     QWEN4_REVISION,
     QWEN4_USE_FP8,
     VLLM_ENFORCE_EAGER,
@@ -588,48 +591,53 @@ def _(
     load_timings = {}
     backends_used = {}
 
-    # 1. Load Teacher A: Qwen4-35B-A3B (NVFP4 primary -> auto FP8 fallback if NVFP4/modelopt fails in vLLM)
-    mo.stop(
-        (not env_info["has_vllm"]) and not (env_info["has_llama_cpp"] and QWEN4_GGUF_PATH),
-        mo.callout(
-            mo.md(
-                "Cannot load `Qwen4-35B-A3B`: install `vllm` (plus `accelerate`, `tiktoken`, `transformers==5.27.1`) in the Molab Package Panel, "
-                "or install `llama-cpp-python` and set `QWEN4_GGUF_PATH`."
-            ),
-            kind="danger",
-        ),
-    )
+    # 1. Load Teacher A: Qwen4-35B-A3B (transformers FP8 primary on Molab since vLLM v0.30 lacks Qwen4 linear_attention)
     qwen4_repo = QWEN4_FP8_REPO if QWEN4_USE_FP8 else QWEN4_NVFP4_REPO
     _t0 = time.perf_counter()
     qwen4_engine = None
 
     def _load_qwen4_tok(repo: str):
         try:
-            return AutoTokenizer.from_pretrained(repo, revision=QWEN4_REVISION, trust_remote_code=True, token=HF_TOKEN)
-        except (ImportError, ValueError) as _tok_err:
-            print(f"[FALLBACK] Qwen4 primary tokenizer failed ({_tok_err}); retrying subfolder='tokenizer-compat'.", flush=True)
+            # Fast tokenizer in subfolder="tokenizer-compat" avoids slow tiktoken warning
             return AutoTokenizer.from_pretrained(repo, revision=QWEN4_REVISION, subfolder="tokenizer-compat", token=HF_TOKEN)
+        except Exception:
+            return AutoTokenizer.from_pretrained(repo, revision=QWEN4_REVISION, trust_remote_code=True, token=HF_TOKEN)
 
     qwen4_tokenizer = _load_qwen4_tok(qwen4_repo)
-    if env_info["has_vllm"]:
+    if env_info["has_vllm"] and QWEN4_PREFER_VLLM:
         try:
             qwen4_engine = _load_vllm_text_only(qwen4_repo, QWEN4_REVISION, QWEN4_GPU_MEM_UTIL)
             backends_used["qwen4"] = f"vllm ({'FP8' if QWEN4_USE_FP8 else 'NVFP4'}, text-only)"
-        except Exception as _qwen_nvfp4_err:
-            if not QWEN4_USE_FP8:
-                print(f"[FALLBACK] Qwen4 NVFP4 failed in vLLM ({_qwen_nvfp4_err}); falling back to FP8 ({QWEN4_FP8_REPO}).", flush=True)
-                qwen4_repo = QWEN4_FP8_REPO
-                qwen4_tokenizer = _load_qwen4_tok(qwen4_repo)
-                qwen4_engine = _load_vllm_text_only(qwen4_repo, QWEN4_REVISION, min(0.72, QWEN4_GPU_MEM_UTIL + 0.10))
-                backends_used["qwen4"] = "vllm (FP8 auto-fallback, text-only)"
-            else:
-                raise
-    else:
-        from llama_cpp import Llama
+        except Exception as _qwen_vllm_err:
+            print(f"[FALLBACK] Qwen4 failed in vLLM ({_qwen_vllm_err}); falling back to transformers FP8 ({QWEN4_FP8_REPO}).", flush=True)
+    if qwen4_engine is None:
+        if (not env_info["has_vllm"]) and env_info["has_llama_cpp"] and QWEN4_GGUF_PATH:
+            from llama_cpp import Llama
 
-        qwen4_engine = Llama(model_path=QWEN4_GGUF_PATH, n_gpu_layers=-1, n_ctx=MAX_MODEL_LEN, verbose=False)
-        backends_used["qwen4"] = f"llama-cpp-python fallback ({QWEN4_GGUF_PATH})"
-        print("[FALLBACK] vLLM unavailable -> loaded Qwen4 via llama-cpp-python.", flush=True)
+            qwen4_engine = Llama(model_path=QWEN4_GGUF_PATH, n_gpu_layers=-1, n_ctx=MAX_MODEL_LEN, verbose=False)
+            backends_used["qwen4"] = f"llama-cpp-python fallback ({QWEN4_GGUF_PATH})"
+            print("[FALLBACK] Loaded Qwen4 via llama-cpp-python.", flush=True)
+        else:
+            qwen4_repo = QWEN4_FP8_REPO
+            qwen4_tokenizer = _load_qwen4_tok(qwen4_repo)
+            _q_loader = _AutoVLM if _AutoVLM is not None else AutoModelForCausalLM
+            try:
+                qwen4_engine = _q_loader.from_pretrained(
+                    qwen4_repo,
+                    revision=QWEN4_REVISION,
+                    device_map="auto",
+                    trust_remote_code=True,
+                    token=HF_TOKEN,
+                ).eval()
+            except Exception:
+                qwen4_engine = AutoModelForCausalLM.from_pretrained(
+                    qwen4_repo,
+                    revision=QWEN4_REVISION,
+                    device_map="auto",
+                    trust_remote_code=True,
+                    token=HF_TOKEN,
+                ).eval()
+            backends_used["qwen4"] = "transformers (FP8 native linear_attention)"
     load_timings["qwen4_s"] = round(time.perf_counter() - _t0, 2)
     vram_log.append(vram_gb("after_qwen4"))
 
