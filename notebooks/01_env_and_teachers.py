@@ -570,14 +570,21 @@ def _(
     if env_info["has_vllm"]:
         from vllm import LLM
 
-        qwen4_engine = LLM(
-            model=qwen4_repo,
-            revision=QWEN4_REVISION,
-            gpu_memory_utilization=QWEN4_GPU_MEM_UTIL,
-            max_model_len=MAX_MODEL_LEN,
-            trust_remote_code=True,
-        )
-        backends_used["qwen4"] = f"vllm ({'FP8' if QWEN4_USE_FP8 else 'NVFP4'})"
+        _vllm_kwargs = {
+            "model": qwen4_repo,
+            "revision": QWEN4_REVISION,
+            "gpu_memory_utilization": QWEN4_GPU_MEM_UTIL,
+            "max_model_len": MAX_MODEL_LEN,
+            "trust_remote_code": True,
+            "language_model_only": True,
+        }
+        try:
+            qwen4_engine = LLM(**_vllm_kwargs)
+        except TypeError:
+            _vllm_kwargs.pop("language_model_only", None)
+            _vllm_kwargs["limit_mm_per_prompt"] = {"image": 0, "video": 0}
+            qwen4_engine = LLM(**_vllm_kwargs)
+        backends_used["qwen4"] = f"vllm ({'FP8' if QWEN4_USE_FP8 else 'NVFP4'}, text-only)"
     else:
         from llama_cpp import Llama
 
