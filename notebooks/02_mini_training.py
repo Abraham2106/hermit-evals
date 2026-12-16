@@ -582,9 +582,11 @@ def _(
     OUTPUT_DIR,
     RUN_GGUF_EXPORT,
     mo,
+    os,
     reloaded,
     shutil,
     subprocess,
+    sys,
     tokenizer,
 ):
     if not RUN_GGUF_EXPORT:
@@ -610,8 +612,14 @@ def _(
         else:
             f16_gguf = OUTPUT_DIR / "botpsy-lora-f16.gguf"
             q4_gguf = OUTPUT_DIR / "botpsy-lora-q4_k_m.gguf"
+            _conv_env = os.environ.copy()
+            _py_paths = [str(LLAMA_CPP_DIR), str(LLAMA_CPP_DIR / "gguf-py")]
+            if _conv_env.get("PYTHONPATH"):
+                _py_paths.append(_conv_env["PYTHONPATH"])
+            _conv_env["PYTHONPATH"] = ":".join(_py_paths)
             c1 = subprocess.run(
-                ["python3", str(convert_py), str(merged_dir), "--outfile", str(f16_gguf), "--outtype", "f16"],
+                [sys.executable, str(convert_py), str(merged_dir), "--outfile", str(f16_gguf), "--outtype", "f16", "--no-mtp"],
+                env=_conv_env,
                 capture_output=True,
                 text=True,
             )
@@ -629,12 +637,16 @@ def _(
                     )
                 else:
                     c3 = subprocess.run(
-                        [cli_bin, "-m", str(q4_gguf), "-p", "Hola, ¿cómo estás?", "-n", "48"],
+                        [cli_bin, "-m", str(q4_gguf), "-p", "Hola, ¿cómo estás?", "-n", "48", "-st", "--reasoning-budget", "0"],
+                        stdin=subprocess.DEVNULL,
                         capture_output=True,
                         text=True,
+                        timeout=60,
                     )
+                    _q4_mb = q4_gguf.stat().st_size / (1024**2)
                     _gguf_out = mo.md(
-                        f"**GGUF `Q4_K_M` export succeeded:** `{q4_gguf}`.\n```text\n{(c3.stdout or c3.stderr)[-600:]}\n```"
+                        f"**GGUF `Q4_K_M` export succeeded:** `{q4_gguf}` (`{_q4_mb:.1f} MB`).\n"
+                        f"```text\n{(c3.stdout or c3.stderr)[-600:]}\n```"
                     )
     _gguf_out
     return
