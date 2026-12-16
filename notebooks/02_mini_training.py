@@ -200,7 +200,7 @@ def _(install_peft_btn, mo, shutil, subprocess, sys):
             _install_out = mo.callout(mo.md("`uv` not found in PATH."), kind="danger")
         else:
             _res = subprocess.run(
-                [_uv, "pip", "install", "--python", sys.executable, "peft>=0.15.0"],
+                [_uv, "pip", "install", "--python", sys.executable, "--torch-backend=auto", "peft>=0.15.0", "torchvision"],
                 capture_output=True,
                 text=True,
             )

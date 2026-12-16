@@ -3,12 +3,10 @@
 # dependencies = [
 #     "marimo>=0.26.1",
 #     "torch>=2.8",
-#     "transformers==5.27.1",
+#     "transformers>=5.18.0,<5.28.0",
 #     "peft>=0.15.0",
-#     "trl>=0.16.0",
 #     "datasets>=3.0.0",
 #     "pyarrow>=17.0.0",
-#     "accelerate>=1.1.0",
 #     "huggingface-hub>=0.26",
 # ]
 # [tool.marimo.runtime]
@@ -27,20 +25,14 @@ def _():
 
     mo.md(
         """
-        # Notebook 3: Full BF16 LoRA Training, Optional GGUF/HF Export & Non-Inferiority Eval
+        # Notebook 3: Full BF16 LoRA Training, GGUF Export & Non-Inferiority Eval
 
-        **Molab Package Panel requirements** (install from the Package Panel, not `pip`):
-        - `marimo>=0.26.1`, `torch>=2.8`, `transformers==5.27.1`, `peft>=0.15.0`, `trl>=0.16.0`, `datasets>=3.0.0`, `pyarrow>=17.0.0`, `accelerate>=1.1.0`, `huggingface-hub>=0.26`
-        - Optional for GGUF export: local `llama.cpp` checkout (`convert_hf_to_gguf.py` + `llama-quantize`)
+        Implements the staged training and evaluation workflow (`docs/lora-plan.md` §5 & §7) on `qvac/BotPsy-0.8B`:
 
-        **What this notebook runs (`docs/lora-plan.md` §5 & §7):**
-        1. Loads train & val splits from local Parquet/JSONL or a private HF dataset repo (`HF_TOKEN` from env/Molab Secrets).
-        2. Renders every row with the **stripped, byte-stable student prompt** (`enable_thinking=False`, empty `<think>\n\n</think>` masked `-100`, loss only on assistant action + args + EOS) and auto-measures `max_seq_len` for zero truncation.
-        3. Trains **BF16 LoRA** (`r=32, alpha=64, lr=2e-4`, all 12 text linear modules incl. all 5 GDN projections, cosine + 5% warmup, effective batch 16–32, 2–3 epochs with early stopping on val loss) across seeds `7, 42, 123` (plus optional rank/LR sweep).
-        4. Saves adapters to `outputs/nb3/`, optionally merges BF16 -> `Q4_K_M` GGUF, and optionally pushes to a private HF model repo.
-        5. Runs in-process evaluation via `evals/baseline.py` (`B-full` vs `L-stripped` required; `B-stripped` and `L-full` optional switches) with `extractWhen` ON by default in `L-stripped` and Wilson 95% CIs vs the proposed `-2.0 pt` non-inferiority margin.
-
-        *Note: The full 7,500-prompt labeling pass is intentionally outside this notebook.*
+        1. **Dataset:** loads train/val splits from local Parquet/JSONL or a private Hugging Face dataset repo (`HF_TOKEN`).
+        2. **Stripped Tokenization:** byte-stable student prompt (`enable_thinking=False`), empty `<think>\\n\\n</think>` masked to `-100`, loss strictly on assistant action + arguments + EOS, auto-measured `max_seq_len` (zero truncation).
+        3. **Multi-Seed BF16 LoRA:** `r=32, alpha=64, lr=2e-4` across all 12 text-decoder linear modules (4 attention + 5 GDN + 3 MLP), cosine + 5% warmup, early stopping on val loss, seeds `7, 42, 123` (plus optional rank/LR sweep).
+        4. **Export & Eval:** optional BF16 merge → `Q4_K_M` GGUF (`--no-mtp`), optional private HF upload, and in-process `evals/baseline.py` non-inferiority gate (`B-full` vs `L-stripped`, Wilson 95% CIs).
         """
     )
     return (mo,)
@@ -49,6 +41,8 @@ def _():
 @app.cell
 def _():
     import gc
+    import importlib.metadata
+    import importlib.util
     import json
     import math
     import os
@@ -58,12 +52,11 @@ def _():
     import time
     from pathlib import Path
 
-    return Path, gc, json, math, os, shutil, subprocess, sys, time
+    return Path, gc, importlib, json, math, os, shutil, subprocess, sys, time
 
 
 @app.cell
 def _(Path, mo, os):
-    # Load local .env if present (marimo also loads dotenv = [".env"] from script metadata)
     for _dotenv_cand in (Path(".env"), Path("../.env")):
         if _dotenv_cand.is_file():
             for _line in _dotenv_cand.read_text(encoding="utf-8").splitlines():
@@ -73,17 +66,16 @@ def _(Path, mo, os):
                 _k, _v = _s.split("=", 1)
                 os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 
-    # === Configuration ===
+    # Model & dataset paths
     BASE_MODEL = "qvac/BotPsy-0.8B"
-    BASE_REVISION = "main"  # Pin to exact HF commit SHA
+    BASE_REVISION = "main"
 
-    # Dataset source: "local" (Parquet or JSONL) or "hf" (private Hugging Face dataset repo)
-    DATASET_SOURCE = os.environ.get("HERMIT_DATASET_SOURCE", "local")
+    DATASET_SOURCE = os.environ.get("HERMIT_DATASET_SOURCE", "local")  # "local" or "hf"
     LOCAL_TRAIN_PATH = Path(os.environ.get("HERMIT_TRAIN_PATH", "outputs/dataset/train.parquet"))
     LOCAL_VAL_PATH = Path(os.environ.get("HERMIT_VAL_PATH", "outputs/dataset/val.parquet"))
     HF_DATASET_REPO = os.environ.get("HERMIT_HF_DATASET_REPO", "")
 
-    # Plan LoRA & training hyperparameters (docs/lora-plan.md §5.2)
+    # LoRA & training hyperparameters (docs/lora-plan.md §5.2)
     SEEDS = [7, 42, 123]
     NUM_EPOCHS = 3
     EARLY_STOP_PATIENCE = 1
@@ -101,7 +93,8 @@ def _(Path, mo, os):
     SWEEP_RANKS = [16, 32, 64]
     SWEEP_LRS = [1e-4, 2e-4, 4e-4]
 
-    # All 12 text linear modules across all 24 blocks (attention + all 5 GDN + MLP)
+    # All 12 text-decoder linear modules (4 self_attn + 5 GDN linear_attn + 3 MLP)
+    EXPECTED_GDN_MODULES = ["in_proj_a", "in_proj_b", "in_proj_qkv", "in_proj_z", "out_proj"]
     TARGET_MODULES = [
         "q_proj",
         "k_proj",
@@ -121,29 +114,31 @@ def _(Path, mo, os):
     RUN_GGUF_EXPORT = False
     LLAMA_CPP_DIR = Path(os.environ.get("LLAMA_CPP_DIR", "/tmp/llama.cpp"))
     PUSH_TO_HF = False
-    HF_MODEL_REPO = os.environ.get("HERMIT_HF_MODEL_REPO", "")  # e.g. "<owner>/hermit-botpsy-0.8b-lora"
+    HF_MODEL_REPO = os.environ.get("HERMIT_HF_MODEL_REPO", "")
 
     # Evaluation arms (in-process hermit-evals runner)
-    RUN_EVAL_B_FULL = True  # Required primary baseline
-    RUN_EVAL_L_STRIPPED = True  # Required primary target (extractWhen ON by default)
-    RUN_EVAL_B_STRIPPED = False  # Optional scaffold control
-    RUN_EVAL_L_FULL = False  # Optional regression check
+    RUN_EVAL_B_FULL = True
+    RUN_EVAL_L_STRIPPED = True
+    RUN_EVAL_B_STRIPPED = False
+    RUN_EVAL_L_FULL = False
     EVAL_SET = "all"  # "all", "core40", or "blind100"
     EVAL_LIMIT = 0  # 0 = all cases
-    NON_INFERIORITY_MARGIN_PTS = -2.0  # Proposed primary gate margin on blind100
+    NON_INFERIORITY_MARGIN_PTS = -2.0
 
-    # Secrets & output paths (read tokens from env / Molab Secrets only)
+    # Secrets & output directory
     HF_TOKEN = os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
     HF_BUCKET_URI = os.environ.get("HF_BUCKET_URI", "").rstrip("/")
     HF_S3_ENDPOINT = os.environ.get("HF_S3_ENDPOINT", "")
     HF_S3_BUCKET = os.environ.get("HF_S3_BUCKET", "")
     OUTPUT_DIR = Path("outputs/nb3")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    _sync_label = "configured" if (HF_BUCKET_URI or (HF_S3_ENDPOINT and HF_S3_BUCKET)) else "not configured"
     mo.md(
-        "**Env status (values hidden):** "
-        f"`HF_TOKEN`: {'set' if HF_TOKEN else 'missing'} | "
-        f"`HF_BUCKET_URI`: {'set' if HF_BUCKET_URI else 'missing'} | "
-        f"`HF_S3_ENDPOINT`/`HF_S3_BUCKET`: {'set' if (HF_S3_ENDPOINT and HF_S3_BUCKET) else 'missing'}"
+        f"**Student:** `{BASE_MODEL}` · **Seeds:** `{SEEDS}` · "
+        f"**LoRA:** `r={LORA_R}, alpha={LORA_ALPHA}, lr={LEARNING_RATE}` · "
+        f"**Dataset:** `{DATASET_SOURCE}` · **HF Token:** `{'set' if HF_TOKEN else 'unset'}` · "
+        f"**Bucket Sync:** `{_sync_label}`"
     )
     return (
         BASE_MODEL,
@@ -152,6 +147,7 @@ def _(Path, mo, os):
         EARLY_STOP_PATIENCE,
         EVAL_LIMIT,
         EVAL_SET,
+        EXPECTED_GDN_MODULES,
         GRAD_ACCUM,
         HF_BUCKET_URI,
         HF_DATASET_REPO,
@@ -184,6 +180,91 @@ def _(Path, mo, os):
         WARMUP_RATIO,
         WEIGHT_DECAY,
     )
+
+
+@app.cell
+def _(importlib, mo):
+    def _pkg_ver(name: str) -> str:
+        try:
+            return importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            return "not installed"
+
+    _required = ("torch", "transformers", "peft", "datasets", "pyarrow")
+    _missing = [p for p in _required if importlib.util.find_spec(p) is None]
+
+    _gpu_name = "none (CPU only)"
+    _vram_gb = 0.0
+    if importlib.util.find_spec("torch") is not None:
+        import torch as _t
+
+        if _t.cuda.is_available():
+            _gpu_name = _t.cuda.get_device_name(0)
+            _vram_gb = _t.cuda.get_device_properties(0).total_memory / (1024**3)
+
+    preflight_ok = len(_missing) == 0
+    install_deps_btn = mo.ui.run_button(label="Install Phase 3 Dependencies (uv pip)")
+
+    _md = (
+        "### Environment Preflight\n\n"
+        f"- **GPU:** `{_gpu_name}` (`{_vram_gb:.1f} GB` VRAM)\n"
+        f"- **Runtime:** `torch={_pkg_ver('torch')}` · `transformers={_pkg_ver('transformers')}` · "
+        f"`peft={_pkg_ver('peft')}` · `datasets={_pkg_ver('datasets')}` · `pyarrow={_pkg_ver('pyarrow')}`"
+    )
+    if preflight_ok:
+        _view = mo.vstack(
+            [
+                mo.md(_md),
+                mo.callout(mo.md("**Preflight passed.** All Phase 3 dependencies are ready."), kind="success"),
+            ]
+        )
+    else:
+        _view = mo.vstack(
+            [
+                mo.md(_md),
+                mo.callout(
+                    mo.md(f"**Setup required:** missing `{_missing}`. Install via Packages panel or click below."),
+                    kind="danger",
+                ),
+                install_deps_btn,
+            ]
+        )
+    _view
+    return install_deps_btn, preflight_ok
+
+
+@app.cell
+def _(install_deps_btn, mo, shutil, subprocess, sys):
+    _install_out = None
+    if install_deps_btn.value:
+        _uv = shutil.which("uv")
+        if not _uv:
+            _install_out = mo.callout(mo.md("`uv` not found in PATH."), kind="danger")
+        else:
+            _res = subprocess.run(
+                [
+                    _uv,
+                    "pip",
+                    "install",
+                    "--python",
+                    sys.executable,
+                    "--torch-backend=auto",
+                    "transformers==5.27.1",
+                    "peft>=0.15.0",
+                    "torchvision",
+                    "datasets>=3.0.0",
+                    "pyarrow>=17.0.0",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            if _res.returncode == 0:
+                _install_out = mo.callout(mo.md("**Dependencies installed.** Re-run the preflight cell."), kind="success")
+            else:
+                _tail = ((_res.stdout or "") + "\n" + (_res.stderr or "")).strip()[-1000:]
+                _install_out = mo.callout(mo.md(f"**Install failed:**\n```text\n{_tail}\n```"), kind="danger")
+    _install_out
+    return
 
 
 @app.cell
@@ -246,12 +327,17 @@ def _(
     json,
     mo,
     os,
+    preflight_ok,
     shutil,
     subprocess,
 ):
+    mo.stop(
+        not preflight_ok,
+        mo.callout(mo.md("**Stopped:** install Phase 3 dependencies above and re-run."), kind="danger"),
+    )
+
     from datasets import load_dataset
 
-    # Optional pull of outputs/dataset from HF Bucket when local splits are missing
     if DATASET_SOURCE == "local" and (not LOCAL_TRAIN_PATH.is_file() or not LOCAL_VAL_PATH.is_file()):
         LOCAL_TRAIN_PATH.parent.mkdir(parents=True, exist_ok=True)
         if HF_BUCKET_URI and shutil.which("hf"):
@@ -306,14 +392,14 @@ def _(
         not train_raw or not val_raw,
         mo.callout(
             mo.md(
-                f"Dataset not found (train=`{LOCAL_TRAIN_PATH}`, val=`{LOCAL_VAL_PATH}`, source=`{DATASET_SOURCE}`). "
+                f"**Dataset not found** (`train={LOCAL_TRAIN_PATH}`, `val={LOCAL_VAL_PATH}`, `source={DATASET_SOURCE}`). "
                 "Provide local Parquet/JSONL splits or set `DATASET_SOURCE='hf'` + `HF_DATASET_REPO` + `HF_TOKEN`."
             ),
             kind="warn",
         ),
     )
 
-    mo.md(f"### Loaded Dataset (`{DATASET_SOURCE}`)\n- Train rows: `{len(train_raw)}` | Val rows: `{len(val_raw)}`")
+    mo.md(f"### Loaded Dataset (`{DATASET_SOURCE}`)\n- **Train rows:** `{len(train_raw)}` · **Val rows:** `{len(val_raw)}`")
     return train_raw, val_raw
 
 
@@ -374,15 +460,15 @@ def _(
     train_encoded = [_encode_row(r) for r in train_raw]
     val_encoded = [_encode_row(r) for r in val_raw]
     measured_max_len = max(r["seq_len"] for r in train_encoded + val_encoded)
-    max_seq_len = ((measured_max_len + 63) // 64) * 64  # Zero truncation
+    max_seq_len = ((measured_max_len + 63) // 64) * 64
 
     train_ds = Dataset.from_list([{k: r[k] for k in ("input_ids", "attention_mask", "labels")} for r in train_encoded])
     val_ds = Dataset.from_list([{k: r[k] for k in ("input_ids", "attention_mask", "labels")} for r in val_encoded])
 
     mo.md(
-        f"### Stripped Tokenization Complete\n"
-        f"- Longest sequence measured: `{measured_max_len}` tokens -> `max_seq_len = {max_seq_len}` (**zero truncation**)\n"
-        f"- Loss masking: system, tools, user, and empty `<think>\\n\\n</think>` masked to `-100`."
+        "### Stripped Tokenization Complete\n\n"
+        f"- **Longest sequence:** `{measured_max_len}` tokens → `max_seq_len = {max_seq_len}` (zero truncation)\n"
+        "- **Loss mask:** system, tools, user, and empty `<think>\\n\\n</think>` masked to `-100`."
     )
     return max_seq_len, tokenizer, train_ds, val_ds
 
@@ -392,6 +478,7 @@ def _(
     BASE_MODEL,
     BASE_REVISION,
     EARLY_STOP_PATIENCE,
+    EXPECTED_GDN_MODULES,
     GRAD_ACCUM,
     HF_TOKEN,
     LEARNING_RATE,
@@ -454,8 +541,8 @@ def _(
         torch.manual_seed(seed)
         torch.cuda.manual_seed_all(seed)
         base = Qwen3_5ForConditionalGeneration.from_pretrained(
-            BASE_MODEL, revision=BASE_REVISION, dtype=torch.bfloat16, device_map="auto", token=HF_TOKEN
-        )
+            BASE_MODEL, revision=BASE_REVISION, dtype=torch.bfloat16, token=HF_TOKEN
+        ).to("cuda")
         base.config.use_cache = False
         base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 
@@ -477,6 +564,15 @@ def _(
             task_type="CAUSAL_LM",
         )
         model = get_peft_model(base, cfg)
+        _gdn_matched = sorted(
+            {
+                parts[parts.index("linear_attn") + 1]
+                for n, p in model.named_parameters()
+                if p.requires_grad and "linear_attn" in (parts := n.split("."))
+            }
+        )
+        assert _gdn_matched == EXPECTED_GDN_MODULES, f"Expected GDN modules {EXPECTED_GDN_MODULES}, got {_gdn_matched}"
+
         out_dir = OUTPUT_DIR / "adapters" / run_tag
         args = TrainingArguments(
             output_dir=str(out_dir / "checkpoints"),
@@ -554,7 +650,7 @@ def _(
         "best_adapter_dir": best_seed_run["adapter_dir"],
     }
     (OUTPUT_DIR / "train_manifest.json").write_text(json.dumps(train_manifest, indent=2) + "\n", encoding="utf-8")
-    mo.vstack([mo.md("### Training Complete (3 Seeds)"), mo.ui.table(seed_runs)])
+    mo.vstack([mo.md(f"### Training Complete ({len(seed_runs)} Seeds)"), mo.ui.table(seed_runs)])
     return best_seed_run, seed_runs, torch, train_manifest
 
 
@@ -571,8 +667,10 @@ def _(
     best_seed_run,
     gc,
     mo,
+    os,
     shutil,
     subprocess,
+    sys,
     tokenizer,
     torch,
 ):
@@ -585,8 +683,8 @@ def _(
     if RUN_GGUF_EXPORT:
         _merged_dir = OUTPUT_DIR / "merged_bf16"
         _base = _Qwen35Exp.from_pretrained(
-            BASE_MODEL, revision=BASE_REVISION, dtype=torch.bfloat16, device_map="auto", token=HF_TOKEN
-        )
+            BASE_MODEL, revision=BASE_REVISION, dtype=torch.bfloat16, token=HF_TOKEN
+        ).to("cuda")
         _merged = _PeftModelExp.from_pretrained(_base, best_seed_run["adapter_dir"]).merge_and_unload()
         _merged.save_pretrained(_merged_dir)
         tokenizer.save_pretrained(_merged_dir)
@@ -601,14 +699,24 @@ def _(
         else:
             _f16 = OUTPUT_DIR / "botpsy-lora-f16.gguf"
             _q4 = OUTPUT_DIR / "botpsy-lora-q4_k_m.gguf"
-            _c1 = subprocess.run(["python3", str(_convert_py), str(_merged_dir), "--outfile", str(_f16), "--outtype", "f16"], capture_output=True, text=True)
+            _conv_env = os.environ.copy()
+            _py_paths = [str(LLAMA_CPP_DIR), str(LLAMA_CPP_DIR / "gguf-py")]
+            if _conv_env.get("PYTHONPATH"):
+                _py_paths.append(_conv_env["PYTHONPATH"])
+            _conv_env["PYTHONPATH"] = ":".join(_py_paths)
+            _c1 = subprocess.run(
+                [sys.executable, str(_convert_py), str(_merged_dir), "--outfile", str(_f16), "--outtype", "f16", "--no-mtp"],
+                env=_conv_env,
+                capture_output=True,
+                text=True,
+            )
             if _c1.returncode != 0:
-                export_notes.append(f"GGUF conversion failed (check Qwen3.5 GDN support in `llama.cpp`): `{(_c1.stderr or _c1.stdout)[-400:]}`")
+                export_notes.append(f"GGUF conversion failed: `{(_c1.stderr or _c1.stdout)[-400:]}`")
             else:
                 _c2 = subprocess.run([_quant_bin, str(_f16), str(_q4), "Q4_K_M"], capture_output=True, text=True)
                 if _c2.returncode == 0:
                     gguf_path = _q4
-                    export_notes.append(f"Exported quantized GGUF: `{_q4}`.")
+                    export_notes.append(f"Exported quantized GGUF: `{_q4}` (`{_q4.stat().st_size / (1024**2):.1f} MB`).")
                 else:
                     export_notes.append(f"`llama-quantize` failed: `{(_c2.stderr or _c2.stdout)[-400:]}`")
     else:
@@ -616,7 +724,7 @@ def _(
 
     if PUSH_TO_HF:
         if not HF_TOKEN or not HF_MODEL_REPO:
-            export_notes.append("HF push skipped: set `HF_TOKEN` (env/Molab Secrets) and `HF_MODEL_REPO`.")
+            export_notes.append("HF push skipped: set `HF_TOKEN` and `HF_MODEL_REPO`.")
         else:
             from huggingface_hub import HfApi
 
@@ -645,7 +753,7 @@ def _(
     else:
         export_notes.append("HF Hub push skipped (`PUSH_TO_HF = False`).")
 
-    mo.md("### Export & Publishing\n" + "\n".join(f"- {n}" for n in export_notes))
+    mo.md("### Export & Publishing\n\n" + "\n".join(f"- {n}" for n in export_notes))
     return (gguf_path,)
 
 
@@ -674,14 +782,13 @@ def _(
     time,
     torch,
 ):
-    # In-process evaluation via hermit-evals runner (evals/baseline.py + evals/normalize.py)
     _evals_dir = Path("evals")
     mo.stop(
         not (_evals_dir / "baseline.py").is_file(),
         mo.callout(
             mo.md(
                 "`evals/baseline.py` not found in the current working directory. "
-                "Clone/sync `hermit-evals` first or run `evals/baseline.py` from the repo root with the saved adapter."
+                "Run from the repo root with the saved adapter to compute the non-inferiority gate."
             ),
             kind="warn",
         ),
@@ -717,8 +824,8 @@ def _(
     def _eval_arm(arm_name: str, adapter_path: str | None, stripped: bool, enable_thinking: bool) -> dict:
         t0 = time.perf_counter()
         _base = _Qwen35Eval.from_pretrained(
-            BASE_MODEL, revision=BASE_REVISION, dtype=torch.bfloat16, device_map="auto", token=HF_TOKEN
-        )
+            BASE_MODEL, revision=BASE_REVISION, dtype=torch.bfloat16, token=HF_TOKEN
+        ).to("cuda")
         _tok = _AutoTokenizerEval.from_pretrained(BASE_MODEL, revision=BASE_REVISION, token=HF_TOKEN)
         _model = _PeftModelEval.from_pretrained(_base, adapter_path).eval() if adapter_path else _base.eval()
 
@@ -752,7 +859,6 @@ def _(
                     presence_penalty=1.5,
                     seed=7,
                 )
-            # In stripped mode: extractWhen stays ON in code (temporal skills only); non-temporal normalizers OFF
             if choice not in ("respond", "ask_user") and ((not stripped) or (choice in _TEMPORAL_SKILLS)):
                 scored_args = _norm.normalize_args(choice, parsed, c["prompt"], _norm_hints.get(c["id"]))
             else:
@@ -819,7 +925,7 @@ def _(
         _passed = (_delta_action >= NON_INFERIORITY_MARGIN_PTS) and (_delta_em >= NON_INFERIORITY_MARGIN_PTS)
         _gate_note = (
             f"\n\n**Primary Non-Inferiority Gate (`L-stripped - B-full >= {NON_INFERIORITY_MARGIN_PTS} pts`):** "
-            f"action `Δ={_delta_action:+.2f} pts`, arg EM `Δ={_delta_em:+.2f} pts` -> **{'PASS' if _passed else 'FAIL'}**"
+            f"action `Δ={_delta_action:+.2f} pts`, arg EM `Δ={_delta_em:+.2f} pts` → **{'PASS' if _passed else 'FAIL'}**"
         )
 
     (OUTPUT_DIR / "evals" / "eval_summary.json").write_text(json.dumps(eval_summary, indent=2) + "\n", encoding="utf-8")
@@ -839,16 +945,16 @@ def _(
     shutil,
     subprocess,
 ):
-    _sync_msg = "Bucket sync skipped (set `HF_BUCKET_URI` + `HF_TOKEN`, or `HF_S3_ENDPOINT` + `HF_S3_BUCKET` + AWS keys in env/Molab Secrets)."
+    _sync_msg = "Skipped (no bucket URI configured)."
     if HF_BUCKET_URI and shutil.which("hf"):
         _env = os.environ.copy()
         if HF_TOKEN:
             _env["HF_TOKEN"] = HF_TOKEN
         _res = subprocess.run(["hf", "sync", str(OUTPUT_DIR), f"{HF_BUCKET_URI}/nb3"], env=_env, capture_output=True, text=True)
         _sync_msg = (
-            f"Synced `{OUTPUT_DIR}` -> `{HF_BUCKET_URI}/nb3` via `hf sync`."
+            f"Synced `{OUTPUT_DIR}` → `{HF_BUCKET_URI}/nb3`."
             if _res.returncode == 0
-            else f"`hf sync` failed (exit {_res.returncode}): `{(_res.stderr or _res.stdout)[-400:]}`"
+            else f"`hf sync` failed (exit {_res.returncode}): `{(_res.stderr or _res.stdout)[-300:]}`"
         )
     elif HF_S3_ENDPOINT and HF_S3_BUCKET:
         try:
@@ -870,10 +976,10 @@ def _(
                 if _fp.is_file() and "checkpoints" not in _fp.parts:
                     _s3u3.upload_file(str(_fp), HF_S3_BUCKET, f"nb3/{_fp.relative_to(OUTPUT_DIR).as_posix()}")
                     _uploaded += 1
-            _sync_msg = f"Uploaded {_uploaded} files to S3 bucket `{HF_S3_BUCKET}/nb3/`."
+            _sync_msg = f"Uploaded {_uploaded} files to `{HF_S3_BUCKET}/nb3/`."
         except Exception as _exc:
-            _sync_msg = f"S3 bucket upload failed: `{_exc}`"
-    mo.md(f"### Bucket Sync\n{_sync_msg}")
+            _sync_msg = f"S3 upload failed: `{_exc}`"
+    mo.md(f"**Bucket Sync:** {_sync_msg}")
     return
 
 
