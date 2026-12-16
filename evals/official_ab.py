@@ -136,6 +136,13 @@ def replay(directory):
     runs = compare.load_runs(directory)
     if set(runs) != set(ARMS):
         raise ValueError("expected exactly official and lora")
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    for arm in ARMS:
+        trace = directory / f"{arm}.jsonl"
+        if manifest["runs"][arm]["trace_sha256"] != digest(trace):
+            raise ValueError(f"{arm}: trace hash differs from the manifest")
+        if runs[arm][0].get("run_name") != arm:
+            raise ValueError(f"{arm}: invalid run name")
     summary, md = compare.build_comparison(runs)
     verdicts = {}
     for arm, rows in runs.items():
@@ -173,7 +180,8 @@ def run(args):
             run_arm(args.upstream, arm, url, directory / f"{arm}.jsonl", {**spec, "model": model.name})
         rows = compare.load_runs(directory)[arm]
         compare.validate_run(arm, rows)
-        manifest["runs"][arm] = dict(startup_s=startup, trace_sha256=digest(directory / f"{arm}.jsonl"))
+        manifest["runs"][arm] = dict(startup_s=startup, full_cuda_offload_verified=True,
+                                      trace_sha256=digest(directory / f"{arm}.jsonl"))
         write(directory / "manifest.json", manifest)
     summary, md = replay(directory)
     write(directory / "summary.json", summary)

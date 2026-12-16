@@ -49,12 +49,12 @@ The Q4 runs are reported as sequential with CUDA llama-server, five warmups and 
 
 | Iteration | Dataset (`train/val`) | Best Seed | `eval_loss` | `core40` Full | `blind100` Choice / Full | Key Finding |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
-| Baseline (`B-full`, `Q4_K_M`) | — | — | — | `90.0%` | `87.0% / 86.0%` | Full Hermit harness on `llama.cpp Q4_K_M` |
+| Baseline (`B-full`, `Q4_K_M`) | — | — | — | `90.0%` | `87.0% / 86.0%` | Python harness approximation on `llama.cpp Q4_K_M` |
 | Round 1 (200) | `160 / 40` | `7` | `0.4425` | `90.0%` | `78.0% / 77.0%` | Underfitted `time`, `messaging`, `decline` |
 | Round 2 (1,800) | `1,440 / 360` | `42` | `0.1942` | `92.5%` | `86.0% / 86.0%` | `time` hit `100%`; `11/14` fails were missing `read_messages`-before-reply (`8`) + `decline` (`3`) |
 | **Round 3 (1,913)** | **`1,530 / 383`** | **`123`** | **`0.1039`** | **`100.0%`** | **`99.0% / 98.0%`** | +240 synthetic `messaging`/`decline` rows, filtered strictly by Decision-8B (`93.8%` exact agreement) |
 
-**Data provenance.** According to the experiment author, Round 3 augmentation was guided by training examples, not `blind100`. Nemotron filtered the synthetic candidates for action-label agreement. The public evaluation bank was not used for training; it is public, so future generalization claims should use a fresh private set. The 2,040 candidates and the checked-in 1,632/408 Parquet split are not evidence of exact membership in the reported 1,530/383 filtered split. An independently reproducible overlap analysis still requires filtered IDs, the matching rules, exclusions and per-case verdicts. No disjoint-subset score is claimed here.
+**Data provenance.** According to the experiment author, Round 3 augmentation was guided by training examples, not `blind100`. Nemotron filtered the synthetic candidates for action-label agreement. The author reports that `blind100` was not used to train the LoRA. This benchmark is public; future generalization claims should use a fresh private set. The 2,040 candidates and the checked-in 1,632/408 Parquet split are not evidence of exact membership in the reported 1,530/383 filtered split. An independently reproducible overlap analysis still requires filtered IDs, the matching rules, exclusions and per-case verdicts. No disjoint-subset score is claimed here.
 
 ---
 

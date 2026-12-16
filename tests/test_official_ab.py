@@ -106,3 +106,7 @@ def test_upstream_integration(ab, tmp_path, monkeypatch):
     with ab.zipfile.ZipFile(path) as archive:
         assert set(archive.namelist()) == {"manifest.json", "summary.json", "comparison.md", "official.jsonl", "lora.jsonl"}
         assert json.loads(archive.read("summary.json")) == summary
+    with (directory / "lora.jsonl").open("a") as f:
+        f.write("\n")
+    with pytest.raises(ValueError, match="trace hash"):
+        ab.replay(directory)
