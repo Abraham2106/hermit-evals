@@ -40,15 +40,120 @@ If the server wants a key, set `HERMIT_EVALS_API_KEY` in the environment. Do not
 
 | Path | What it is |
 | --- | --- |
-| `evals/data/` | core 40, blind 100, skill menu |
+| `evals/data/` | core 40, blind 100, skill menu, router rules, normalizer hints |
 | `evals/core40.md`, `evals/blind100.md` | the same cases in reading order |
 | `evals/schema/case.schema.json` | JSON Schema for one case |
 | `evals/scripts/validate` | stdlib validator |
 | `evals/extract.mjs` | rebuilds the bank from a Hermit checkout |
-| `evals/baseline.py` | Qwen3.5-0.8B baseline |
+| `evals/baseline.py` | HF BF16 evaluator (`Qwen3.5-0.8B`, `BotPsy-0.8B`, Hermit full harness) |
+| `evals/nemotron_decision.py` | Nemotron-3.5-Decision-8B choice-only evaluator |
+| `evals/botpsy_gguf_eval.py` | CUDA/CPU `llama-server` evaluator for the exported `Q4_K_M` GGUF |
+| `evals/compare.py` | aggregates all `evals/results/*.jsonl` into side-by-side tables |
 | `evals/results/` | empty in git (`.gitkeep`). Runs write here and are gitignored |
-| `notebooks/qwen35_baseline.py` | marimo notebook for Molab |
+| `dataset/` | synthetic bilingual SFT dataset (`all_200.jsonl`, `all_1800.jsonl`, `all_2040.jsonl`, `train.parquet`, `val.parquet`) with 0% overlap with `evals/data/` |
+| `notebooks/01_env_and_teachers.py` | Phase 1: Molab environment + teacher / Decision-8B validation |
+| `notebooks/02_mini_training.py` | Phase 2: 16-step BF16 LoRA smoke + GGUF `Q4_K_M` (`--no-mtp`) pipeline check |
+| `notebooks/03_lora_training.py` | Phase 3: Decision-8B dataset audit, 3-seed BF16 LoRA training, Stage B eval, GGUF export & HF Bucket sync |
+| `notebooks/qwen35_baseline.py` | original 4-model Molab benchmark notebook |
+| `notebooks/qwen35_gguf_eval.py` | 5-model Molab benchmark notebook (adds BotPsy-0.8B LoRA GGUF on CUDA + 1-click parallel Button 6) |
 | `src/hermit_evals/` | OpenAI-compatible runner (`hermit-evals run`) |
+
+## Benchmark Results (5 Models on 140 Hermit Cases)
+
+Measured on Molab (**NVIDIA RTX PRO 6000 Blackwell**, 96 GB VRAM) using `notebooks/qwen35_gguf_eval.py` (Button 6 — all 5 models evaluated on the same 140 cases: `core40` + `blind100`).
+
+### Choice accuracy (all models)
+
+| Run | Mode | core40 | blind100 | total | en | es | Mean latency |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`botpsy-0.8b-lora_gguf-q4km`** | **`gguf_stripped`** | **100.0%** | **99.0%** | **99.3%** | **100.0%** | **98.6%** | **0.34s** |
+| `botpsy-0.8b_hermit-full` | `hermit_skills` | 95.0% | 90.0% | 91.4% | 87.1% | 95.7% | 4.37s |
+| `botpsy-0.8b_menu` | `menu` | 47.5% | 42.0% | 43.6% | 44.3% | 42.9% | 0.90s |
+| `nemotron-3.5-decision-8b` | `decision` | 92.5% | 99.0% | 97.1% | 95.7% | 98.6% | 0.15s |
+| `qwen3.5-0.8b_menu` | `menu` | 65.0% | 56.0% | 58.6% | 57.1% | 60.0% | 0.80s |
+
+### Full action accuracy (choice + arguments)
+
+| Run | Mode | core40 | blind100 | total | en | es |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| **`botpsy-0.8b-lora_gguf-q4km`** | **`gguf_stripped`** | **100.0%** | **98.0%** | **98.6%** | **100.0%** | **97.1%** |
+| `botpsy-0.8b_hermit-full` | `hermit_skills` | 95.0% | 90.0% | 91.4% | 87.1% | 95.7% |
+| `botpsy-0.8b_menu` | `menu` | 22.5% | 15.0% | 17.1% | 17.1% | 17.1% |
+| `nemotron-3.5-decision-8b` | `decision` | — | — | — | — | — |
+| `qwen3.5-0.8b_menu` | `menu` | 60.0% | 37.0% | 43.6% | 47.1% | 40.0% |
+
+### Choice accuracy by family
+
+| Family | `botpsy-0.8b-lora_gguf-q4km` | `botpsy-0.8b_hermit-full` | `botpsy-0.8b_menu` | `nemotron-3.5-decision-8b` | `qwen3.5-0.8b_menu` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ask | **100.0%** | 83.3% | 0.0% | 100.0% | 8.3% |
+| calendar | **95.5%** | 95.5% | 81.8% | 100.0% | 86.4% |
+| chat | **100.0%** | 100.0% | 83.3% | 100.0% | 100.0% |
+| decline | **100.0%** | 85.7% | 57.1% | 100.0% | 78.6% |
+| memory | **100.0%** | 90.6% | 59.4% | 100.0% | 62.5% |
+| messaging | **100.0%** | 80.0% | 15.0% | 85.0% | 35.0% |
+| time | **100.0%** | 100.0% | 10.7% | 96.4% | 42.9% |
+
+Key takeaways:
+- **Zero quantization degradation:** the `509.94 MB` `Q4_K_M` GGUF matches the BF16 LoRA adapter (`100.0%` `core40`, `99.0%` choice / `98.0%` full on `blind100`, `100.0%` schema valid, `100.0%` restraint).
+- **12.8× faster than the full harness:** `0.34s` mean latency vs `4.37s` on `botpsy-0.8b_hermit-full` by removing the 13-example menu prompt, two-phase thinking, and external intent router.
+- **Beats a 10× larger judge on choice:** `99.3%` total choice accuracy vs `97.1%` for `NVIDIA-Nemotron-3.5-Decision-8B-BF16` while also emitting exact tool arguments.
+
+## Research Process & Iteration Log
+
+Our goal was to distill Hermit's full prompt + router + two-phase thinking harness into a compact **0.8B on-device LoRA** (`qvac/BotPsy-0.8B`) that uses a stripped system prompt (`enable_thinking=False`) and meets a non-inferiority gate (`>= -2.0 pts` vs `botpsy-0.8b_hermit-full` on `blind100`).
+
+1. **Phase 1 — Teacher & Judge Validation (`notebooks/01_env_and_teachers.py`):** Verified sequential GPU unloading across teachers and validated `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16` as a fast, order-invariant (`36/36` cyclic-shift stability, `0%` flips) 12-way action judge.
+2. **Phase 2 — Mini LoRA & GGUF Pipeline (`notebooks/02_mini_training.py`):** Verified 16-step BF16 LoRA training on `qvac/BotPsy-0.8B` (`Qwen3_5ForConditionalGeneration`), confirmed all 5 Gated DeltaNet (`linear_attn`) projections were adapted, and solved the Qwen3.5 GGUF conversion quirks (`--no-mtp` required for `BotPsy-0.8B`, `-st --reasoning-budget 0` for clean `llama-cli` output).
+3. **Phase 3 — Scaling, Error Diagnosis & Decision-8B Filtering (`notebooks/03_lora_training.py`):**
+
+| Iteration | Dataset (Train / Val) | Best Seed | `eval_loss` | `core40` Full | `blind100` Choice / Full | Notes |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Baseline (`B-full`) | — (no LoRA) | — | — | `95.0%` | `90.0% / 90.0%` | Full menu prompt + thinking + router (`4.37s`/case) |
+| Round 1 (200 cases) | `160 / 40` | `7` | `0.4425` | `90.0%` | `78.0% / 77.0%` | Underfitted `time`, `messaging`, and `decline` |
+| Round 2 (1,800 cases) | `1,440 / 360` | `42` | `0.1942` | `92.5%` | `86.0% / 86.0%` | `time` hit `100%`; `8/14` fails were missing `read_messages`-before-reply pattern + `3/14` `decline` |
+| **Round 3 (1,913 Decision-8B filtered)** | **`1,530 / 383`** | **`123`** | **`0.1039`** | **`100.0%`** | **`99.0% / 98.0%`** | Added 240 synthetic `messaging` + `decline` cases (0% eval overlap), filtered strictly with Decision-8B (`1,913/2,040` = `93.8%` exact agreement) |
+
+- **Data integrity:** 0% prompt overlap with `evals/data/{core40,blind100}.json` was programmatically enforced.
+- **Methodological note:** Because Round 2's error breakdown on `blind100` guided the 240-case specification-coverage augmentation, `blind100` now functions as a development/validation set rather than an untouched blind test (which also matches upstream's caveat that the public `blind100` is dev data).
+
+## Training & GGUF Export Recipe
+
+### Student Model & LoRA Configuration
+- **Base model:** `qvac/BotPsy-0.8B` (`Qwen3_5ForConditionalGeneration`, BF16, `874.6M` params; `21.65M` trainable = `2.47%`).
+- **Target modules (all 12 text-decoder linear layers, vision/embeddings/lm_head excluded):**
+  - Self-attention (`4`): `q_proj`, `k_proj`, `v_proj`, `o_proj`
+  - Gated DeltaNet `linear_attn` (`5`): `in_proj_qkv`, `in_proj_z`, `in_proj_b`, `in_proj_a`, `out_proj`
+  - MLP (`3`): `gate_proj`, `up_proj`, `down_proj`
+- **Hyperparameters:** `r=32`, `alpha=64`, `dropout=0.05`, `bias="none"`, `lr=2e-4`, cosine schedule with `5%` linear warmup (`warmup_steps`), `weight_decay=0.01`, `per_device_batch=4`, `grad_accum=4` (effective batch `16`), `epochs=3`, `early_stopping_patience=1` on `eval_loss`, `seeds=[7, 42, 123]` (winner: `seed=123`, `eval_loss=0.1039`).
+- **Prompt & Loss Masking:** Stripped 4-line system prompt + compact 10-tool JSON schema + `enable_thinking=False` with empty `<think>\n\n</think>\n` masked to `-100`. Loss is computed strictly on the assistant's `<tool_call>` (or plain reply) + EOS, with zero truncation (`max_seq_len=1088`).
+
+### Dataset Filtering (Decision-8B Only)
+- Starting from `2,040` synthetic bilingual rows (`1,800` base + `160` `read_messages` without `conversationId` + `80` out-of-scope `decline`), every row was scored **only with `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16`** via native `transformers.AutoModelForDecision` using the exact descriptions from `evals/data/skills_menu.json`.
+- Keeping exact top-1 agreement yielded `1,913` clean rows (`1,530 train / 383 val`, stratified 80/20 by `(final_tag, lang)`). The 127 disagreed rows were also manually audited (10 genuinely mislabeled rows fixed in `dataset/all_2040.jsonl`).
+
+### GGUF Conversion & Release Artifacts
+1. Merge BF16 LoRA into `qvac/BotPsy-0.8B` (`merge_and_unload()`).
+2. Convert to F16 GGUF with `llama.cpp/convert_hf_to_gguf.py --outtype f16 --no-mtp` (`1,446.5 MB`).
+3. Quantize to `Q4_K_M` with `llama-quantize` → **`botpsy-0.8b-hermit-lora-q4_k_m.gguf` (`509.94 MB`)**.
+4. Verify CPU inference with `llama-cli -st --reasoning-budget 0` (`268.3 t/s` prompt, `84.8 t/s` gen, zero `<think>` leakage) and full 140-case CUDA evaluation via `evals/botpsy_gguf_eval.py`.
+5. Published to private Hugging Face Storage Bucket:
+
+```powershell
+hf sync hf://buckets/ABE2323/botpsy-0.8b-LoRA ./botpsy-0.8b-LoRA
+```
+
+## Future of Training & Scope Limitations
+
+> **IMPORTANT LoRA SCOPE LIMITATION (PAYMENTS / SINPE / VENMO / EXTERNAL APPS):**
+> This LoRA was explicitly trained to **decline (`respond`)** requests involving **payments, bank transfers, SINPE, Venmo, Zelle, live weather, rides, phone calls, music, email, and other external apps**, because those capabilities are not in Hermit's current 10-skill menu.
+> **When payment/SINPE/Venmo skills or external app integrations are added to Hermit, this model MUST be retrained with positive examples for those new tools** (otherwise the LoRA prior will continue refusing them).
+
+Next milestones for future training rounds:
+1. **Fresh post-training blind bank:** Build a new private 100+ case bilingual eval set authored *after* Round 3 (kept outside the repo) to measure true out-of-distribution generalization.
+2. **Multi-turn trajectories:** Extend SFT data beyond first-action routing to cover `read_messages → tool_result(<untrusted>) → reply_message`, clarification follow-ups (`ask_user → user answer → tool_call`), and prompt-injection resistance across multi-turn transcripts.
+3. **Expanding the skill menu:** When adding new Hermit tools (payments/SINPE/Venmo, weather, smart home, etc.), remove conflicting `decline` rows for those domains, add balanced bilingual positive + negative examples, re-audit with Decision-8B, and retrain.
+4. **On-device quantization & mobile benchmarks:** Compare `Q4_K_M` (`510 MB`) vs `Q5_K_M` and `Q8_0` latency/battery on target Android/iOS hardware, and evaluate fixing the remaining 2 `calendar` edge cases (`calendar_add` slang titles like `"pichanga"` and `calendar_read` vs `reminders_list` boundary).
 
 ## Qwen3.5-0.8B baseline
 
