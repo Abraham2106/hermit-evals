@@ -10,8 +10,13 @@
 #     "tiktoken",
 #     "sentencepiece",
 # ]
+# [[tool.uv.index]]
+# name = "vllm-nightly"
+# url = "https://wheels.vllm.ai/nightly"
+# explicit = true
+# [tool.uv.sources]
+# vllm = { index = "vllm-nightly" }
 # [tool.uv]
-# extra-index-url = ["https://wheels.vllm.ai/nightly"]
 # prerelease = "allow"
 # [tool.marimo.runtime]
 # dotenv = [".env"]
@@ -29,14 +34,16 @@ def _():
 
     mo.md(
         """
-        # Notebook 1: Environment Check & Teacher/Decision Smoke Test (`nb1-v5-vllm-nightly-native`)
+        # Notebook 1: Environment Check & Teacher/Decision Smoke Test (`nb1-v6-molab-uv-nightly`)
 
-        **Required Molab setup (vLLM 0.36.0+ nightly, all 3 models native in vLLM):**
-        ```bash
-        uv pip install -U vllm --torch-backend=auto --extra-index-url https://wheels.vllm.ai/nightly
-        vllm download-kernels
-        ```
-        *(Use `uv pip`, not plain `pip`, per [vLLM GPU installation docs](https://github.com/vllm-project/vllm/blob/main/docs/getting_started/installation/gpu.cuda.inc.md). This upgrades `torch` to `2.14.0` + `flashinfer-python` to `0.7.7` while keeping `transformers` in `>=5.18.0,<5.28.0`.)*
+        **Required Molab setup (vLLM 0.36.0+ nightly — Molab does NOT auto-install PEP 723 headers on open):**
+        - **Option A (Molab Packages panel — cube icon in left sidebar):** paste this line, click **Add**, then **Menu → Restart kernel**:
+          ```
+          --extra-index-url=https://wheels.vllm.ai/nightly --torch-backend=auto vllm
+          ```
+        - **Option B (One-click button below):** click **Install vLLM Nightly into this Molab kernel** in the Preflight cell, wait for it to finish, then **Menu → Restart kernel**.
+
+        *(Per [NVIDIA's Molab docs](https://docs.nvidia.com/datascience/deployment/26.12/platforms/molab/) and [vLLM GPU install docs](https://github.com/vllm-project/vllm/blob/main/docs/getting_started/installation/gpu.cuda.inc.md): uses `uv` so `--extra-index-url=https://wheels.vllm.ai/nightly` takes priority and installs `vllm 0.36.0rc1.dev*` + `torch 2.14.0` + `flashinfer-python 0.7.7` while keeping `transformers >=5.18.0,<5.28.0`.)*
 
         **All 3 models run natively in vLLM (`>= 0.36.0`):**
         1. **Qwen4** (`Qwen/Qwen4-35B-A3B-FP8`, `Qwen4MoeForConditionalGeneration`): 39.7 GB GPU weights + 20.5 GB N-gram table offloaded to host RAM, native NVFP4 KV cache (`kv_cache_dtype="nvfp4"`), FP8 QSA indexer KV (`attention_config={"indexer_kv_dtype": "fp8"}`), `language_model_only=True`, `enable_prefix_caching=True`, recipe thinking sampling (`temp=1.0, top_p=0.95, top_k=20`, `reasoning_effort="low"`).
@@ -96,8 +103,9 @@ def _(Path, mo, os):
     # Startup speed & Blackwell stability flags (must be set before importing vllm)
     os.environ.setdefault("VLLM_FLASHINFER_DISABLE_AUTOTUNE", "1")
 
-    NB1_VERSION = "nb1-v5-vllm-nightly-native"
+    NB1_VERSION = "nb1-v6-molab-uv-nightly"
     MIN_VLLM_VERSION = (0, 36)
+    MOLAB_PACKAGES_PANEL_LINE = "--extra-index-url=https://wheels.vllm.ai/nightly --torch-backend=auto vllm"
     VLLM_NIGHTLY_INSTALL_CMD = (
         "uv pip install -U vllm --torch-backend=auto --extra-index-url https://wheels.vllm.ai/nightly\n"
         "vllm download-kernels"
@@ -193,6 +201,7 @@ def _(Path, mo, os):
         HF_TOKEN,
         MAX_MODEL_LEN,
         MIN_VLLM_VERSION,
+        MOLAB_PACKAGES_PANEL_LINE,
         NB1_VERSION,
         OUTPUT_DIR,
         QWEN4_ARCH,
@@ -219,11 +228,11 @@ def _(
     DECISION_ARCH,
     DECISION_GPU_MEM_UTIL,
     MIN_VLLM_VERSION,
+    MOLAB_PACKAGES_PANEL_LINE,
     NB1_VERSION,
     Path,
     QWEN4_ARCH,
     QWEN4_GPU_MEM_UTIL,
-    VLLM_NIGHTLY_INSTALL_CMD,
     importlib,
     mo,
     re,
@@ -312,7 +321,8 @@ def _(
         "vllm_preflight_err": _preflight_err,
     }
 
-    _preflight_ok = _vllm_ver_ok and (not _missing_archs) and (not _preflight_err)
+    preflight_ok = _vllm_ver_ok and (not _missing_archs) and (not _preflight_err)
+    install_vllm_btn = mo.ui.run_button(label="Install vLLM Nightly into this Molab kernel (uv pip)")
     _ram_note = (
         f"Host RAM: `{_ram_avail_gb} GB` available / `{_ram_total_gb} GB` total "
         "(Qwen4 FP8 offloads its 20.5 GB N-gram table to host RAM by default)."
@@ -336,29 +346,82 @@ def _(
         f"| `decision` | `{DECISION_ARCH}` | {'YES' if vllm_native['decision'] else 'MISSING'} |"
     )
 
-    if (not _preflight_ok) and (not ALLOW_TRANSFORMERS_FALLBACK):
-        mo.stop(
-            True,
-            mo.vstack(
-                [
-                    mo.md(_summary_md),
-                    mo.callout(
-                        mo.md(
-                            f"**FAIL-FAST PREFLIGHT STOPPED:** Installed `vllm={_vllm_ver}` is below `0.36.0` or missing native architectures: `{_missing_archs}`"
-                            + (f" (`{_preflight_err}`)" if _preflight_err else "")
-                            + ".\n\nRun this in the Molab terminal, then restart the kernel and re-run:\n```bash\n"
-                            + VLLM_NIGHTLY_INSTALL_CMD
-                            + "\n```\n"
-                            + "*(Or set `ALLOW_TRANSFORMERS_FALLBACK = True` explicitly in the config cell if you intentionally want the slow mixed-engine fallback.)*"
-                        ),
-                        kind="danger",
+    if not preflight_ok:
+        _preflight_view = mo.vstack(
+            [
+                mo.md(_summary_md),
+                mo.callout(
+                    mo.md(
+                        f"**vLLM Nightly Required (`vllm={_vllm_ver}`, missing: `{_missing_archs}`)**"
+                        + (f" — `{_preflight_err}`" if _preflight_err else "")
+                        + "\n\nMolab starts with its base image (`torch 2.11`, no `vllm`) and does **not** auto-sync PEP 723 headers on open.\n\n"
+                        "**Option 1 (Molab Packages panel — cube icon in left sidebar):** paste this line, click **Add**, then **Menu → Restart kernel**:\n"
+                        f"```\n{MOLAB_PACKAGES_PANEL_LINE}\n```\n"
+                        "**Option 2 (One-click installer right here):** click the button below, wait for it to finish, then **Menu → Restart kernel**."
                     ),
-                ]
-            ),
+                    kind="warn" if ALLOW_TRANSFORMERS_FALLBACK else "danger",
+                ),
+                install_vllm_btn,
+            ]
         )
+    else:
+        _preflight_view = mo.vstack(
+            [
+                mo.md(_summary_md),
+                mo.callout(mo.md("**Preflight PASSED — all 3 models are native in installed vLLM.**"), kind="success"),
+            ]
+        )
+    _preflight_view
+    return env_info, install_vllm_btn, preflight_ok, vllm_native
 
-    mo.md(_summary_md)
-    return env_info, vllm_native
+
+@app.cell
+def _(install_vllm_btn, mo, shutil, subprocess, sys):
+    _install_view = None
+    if install_vllm_btn.value:
+        _uv = shutil.which("uv")
+        if not _uv:
+            _install_view = mo.callout(
+                mo.md("`uv` binary not found in PATH. Use Molab's Packages panel (cube icon) instead."), kind="danger"
+            )
+        else:
+            _cmd = [
+                _uv,
+                "pip",
+                "install",
+                "--python",
+                sys.executable,
+                "-U",
+                "vllm",
+                "--torch-backend=auto",
+                "--extra-index-url",
+                "https://wheels.vllm.ai/nightly",
+            ]
+            print(f"[INSTALL] Running: {' '.join(_cmd)}", flush=True)
+            _res = subprocess.run(_cmd, capture_output=True, text=True)
+            _tail = ((_res.stdout or "") + "\n" + (_res.stderr or "")).strip()[-1800:]
+            if _res.returncode == 0:
+                _vllm_bin = shutil.which("vllm")
+                if _vllm_bin:
+                    subprocess.run([_vllm_bin, "download-kernels"], capture_output=True, text=True)
+                _install_view = mo.callout(
+                    mo.md(
+                        "**vLLM Nightly installed into this Molab kernel!**\n\n"
+                        "Now click **Menu (top-right) → Restart kernel** so Python loads the new `vllm` + `torch 2.14` binaries, then re-run.\n"
+                        f"```text\n{_tail}\n```"
+                    ),
+                    kind="success",
+                )
+            else:
+                _install_view = mo.callout(
+                    mo.md(
+                        f"**Install failed (exit {_res.returncode}):**\n```text\n{_tail}\n```\n"
+                        "If `--torch-backend=auto` failed on Molab, paste `--extra-index-url=https://wheels.vllm.ai/nightly vllm` in the Packages panel instead."
+                    ),
+                    kind="danger",
+                )
+    _install_view
+    return
 
 
 @app.cell
@@ -666,9 +729,20 @@ def _(
     math,
     mo,
     parse_teacher_reply,
+    preflight_ok,
     time,
     vllm_native,
 ):
+    mo.stop(
+        (not preflight_ok) and (not ALLOW_TRANSFORMERS_FALLBACK),
+        mo.callout(
+            mo.md(
+                f"**Stopped before loading weights:** `vllm={env_info['vllm']}` (need `>=0.36` with all 3 native architectures). "
+                "Install vLLM Nightly via the **Packages panel** or the **Install button** above, then **Menu → Restart kernel**."
+            ),
+            kind="danger",
+        ),
+    )
     mo.stop(
         not env_info["cuda_available"],
         mo.callout(

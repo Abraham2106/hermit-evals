@@ -26,12 +26,9 @@ These marimo notebooks implement the staged workflow in `docs/lora-plan.md` for 
 
 ## Molab Setup Notes
 
-- **vLLM Nightly (required for NB1):** Install in the Molab terminal using `uv pip` (not plain `pip`, per vLLM's nightly docs), then restart the kernel:
-
-```bash
-uv pip install -U vllm --torch-backend=auto --extra-index-url https://wheels.vllm.ai/nightly
-vllm download-kernels
-```
+- **vLLM Nightly (required for NB1):** Molab does **not** auto-install PEP 723 headers on open. Install via either:
+  - **Molab Packages panel** (cube icon in left sidebar): paste `--extra-index-url=https://wheels.vllm.ai/nightly --torch-backend=auto vllm`, click **Add**, then **Menu → Restart kernel**.
+  - **One-click button inside NB1:** click **Install vLLM Nightly into this Molab kernel (uv pip)** in the Preflight cell, then **Menu → Restart kernel**.
 
   This upgrades `torch` to `2.14.0` + `flashinfer-python` to `0.7.7` while keeping `transformers` in `>=5.18.0,<5.28.0` (`5.27.1` works as-is).
 - **Other packages:** Install remaining dependencies from Molab's Package Panel. Each notebook lists its exact package versions in the top PEP 723 header and intro cell.
