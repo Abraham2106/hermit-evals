@@ -377,13 +377,21 @@ def _(
     )
     base_model.config.use_cache = False
 
-    # Target only text decoder linear modules (exclude vision encoder / embeddings / lm_head)
+    # Resolve exact text-decoder linear module names (excludes vision/visual/embed_tokens/lm_head on every PEFT version)
+    _target_suffixes = tuple(TARGET_MODULES)
+    _resolved_targets = [
+        name
+        for name, mod in base_model.named_modules()
+        if isinstance(mod, torch.nn.Linear)
+        and name.endswith(_target_suffixes)
+        and not any(bad in name for bad in ("vision", "visual", "embed_tokens", "lm_head"))
+    ]
+    assert _resolved_targets, "No text-decoder linear modules matched TARGET_MODULES!"
     lora_cfg = LoraConfig(
         r=LORA_R,
         lora_alpha=LORA_ALPHA,
         lora_dropout=LORA_DROPOUT,
-        target_modules=TARGET_MODULES,
-        exclude_modules=r".*(vision|visual|embed_tokens|lm_head).*",
+        target_modules=_resolved_targets,
         bias="none",
         task_type="CAUSAL_LM",
     )

@@ -427,19 +427,35 @@ def _(CANONICAL_ACTIONS, json, re):
     _XML_FUNC = re.compile(r"<function=([^>\s]+)>([\s\S]*?)(?:</function>|$)")
     _XML_PARAM = re.compile(r"<parameter=([^>\s]+)>([\s\S]*?)</parameter>")
     _TOOL_BLOCK = re.compile(r"<tool_call>([\s\S]*?)(?:</tool_call>|$)")
+    _GEMMA_CALL = re.compile(r"<\|tool_call>call:([A-Za-z0-9_]+)\{([\s\S]*?)\}<tool_call\|>")
     _ASK_MARK = re.compile(r"[?？¿]")
 
     def strip_thinking(raw: str) -> str:
-        """Discard all reasoning traces before/inside <think>...</think>."""
+        """Discard all reasoning traces before/inside <think>...</think> or Gemma thought blocks."""
         if "</think>" in raw:
             return raw.rpartition("</think>")[2].strip()
+        if "<|thought|>" in raw:
+            return raw.rpartition("<|thought|>")[2].strip()
         if "<think>" in raw:
             return ""
         return raw.strip()
 
     def parse_teacher_reply(raw: str) -> tuple[str, dict, str]:
-        """Parse action + args from teacher output after discarding reasoning."""
+        """Parse action + args from Qwen XML/JSON or Gemma-4/Bolt tool call after discarding reasoning."""
         clean = strip_thinking(raw)
+        gm = _GEMMA_CALL.search(clean)
+        if gm:
+            gname = gm.group(1).strip()
+            gbody = gm.group(2).strip()
+            gargs = {}
+            if gbody:
+                try:
+                    gargs = json.loads("{" + gbody + "}")
+                except Exception:
+                    for _pair in re.finditer(r"([A-Za-z0-9_]+)\s*:\s*(?:<\|\"\|>([\s\S]*?)<\|\"\|>|\"([^\"]*)\")", gbody):
+                        gargs[_pair.group(1)] = _pair.group(2) if _pair.group(2) is not None else (_pair.group(3) or "")
+            if gname in CANONICAL_ACTIONS:
+                return gname, gargs if isinstance(gargs, dict) else {}, clean
         block = _TOOL_BLOCK.search(clean)
         if block:
             inner = block.group(1).strip()
@@ -531,6 +547,30 @@ def _(
 
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer, pipeline
+    try:
+        from transformers import AutoModelForImageTextToText as _AutoVLM
+    except ImportError:
+        _AutoVLM = None
+
+    def _load_vllm_text_only(repo_id: str, rev: str, mem_util: float, dtype: str | None = None):
+        from vllm import LLM
+
+        kw = {
+            "model": repo_id,
+            "revision": rev,
+            "gpu_memory_utilization": mem_util,
+            "max_model_len": MAX_MODEL_LEN,
+            "trust_remote_code": True,
+            "language_model_only": True,
+        }
+        if dtype:
+            kw["dtype"] = dtype
+        try:
+            return LLM(**kw)
+        except TypeError:
+            kw.pop("language_model_only", None)
+            kw["limit_mm_per_prompt"] = {"image": 0, "video": 0}
+            return LLM(**kw)
 
     def vram_gb(label: str) -> dict:
         free_b, total_b = torch.cuda.mem_get_info()
@@ -544,12 +584,12 @@ def _(
     load_timings = {}
     backends_used = {}
 
-    # 1. Load Teacher A: Qwen4-35B-A3B (NVFP4 primary, FP8 switch, llama-cpp-python fallback)
+    # 1. Load Teacher A: Qwen4-35B-A3B (NVFP4 primary -> auto FP8 fallback if NVFP4/modelopt fails in vLLM)
     mo.stop(
         (not env_info["has_vllm"]) and not (env_info["has_llama_cpp"] and QWEN4_GGUF_PATH),
         mo.callout(
             mo.md(
-                "Cannot load `Qwen4-35B-A3B`: install `vllm` (plus `accelerate` and `transformers==5.27.1`) in the Molab Package Panel, "
+                "Cannot load `Qwen4-35B-A3B`: install `vllm` (plus `accelerate`, `tiktoken`, `transformers==5.27.1`) in the Molab Package Panel, "
                 "or install `llama-cpp-python` and set `QWEN4_GGUF_PATH`."
             ),
             kind="danger",
@@ -558,33 +598,28 @@ def _(
     qwen4_repo = QWEN4_FP8_REPO if QWEN4_USE_FP8 else QWEN4_NVFP4_REPO
     _t0 = time.perf_counter()
     qwen4_engine = None
-    try:
-        qwen4_tokenizer = AutoTokenizer.from_pretrained(
-            qwen4_repo, revision=QWEN4_REVISION, trust_remote_code=True, token=HF_TOKEN
-        )
-    except (ImportError, ValueError) as _tok_err:
-        print(f"[FALLBACK] Qwen4 primary tokenizer failed ({_tok_err}); retrying subfolder='tokenizer-compat'.", flush=True)
-        qwen4_tokenizer = AutoTokenizer.from_pretrained(
-            qwen4_repo, revision=QWEN4_REVISION, subfolder="tokenizer-compat", token=HF_TOKEN
-        )
-    if env_info["has_vllm"]:
-        from vllm import LLM
 
-        _vllm_kwargs = {
-            "model": qwen4_repo,
-            "revision": QWEN4_REVISION,
-            "gpu_memory_utilization": QWEN4_GPU_MEM_UTIL,
-            "max_model_len": MAX_MODEL_LEN,
-            "trust_remote_code": True,
-            "language_model_only": True,
-        }
+    def _load_qwen4_tok(repo: str):
         try:
-            qwen4_engine = LLM(**_vllm_kwargs)
-        except TypeError:
-            _vllm_kwargs.pop("language_model_only", None)
-            _vllm_kwargs["limit_mm_per_prompt"] = {"image": 0, "video": 0}
-            qwen4_engine = LLM(**_vllm_kwargs)
-        backends_used["qwen4"] = f"vllm ({'FP8' if QWEN4_USE_FP8 else 'NVFP4'}, text-only)"
+            return AutoTokenizer.from_pretrained(repo, revision=QWEN4_REVISION, trust_remote_code=True, token=HF_TOKEN)
+        except (ImportError, ValueError) as _tok_err:
+            print(f"[FALLBACK] Qwen4 primary tokenizer failed ({_tok_err}); retrying subfolder='tokenizer-compat'.", flush=True)
+            return AutoTokenizer.from_pretrained(repo, revision=QWEN4_REVISION, subfolder="tokenizer-compat", token=HF_TOKEN)
+
+    qwen4_tokenizer = _load_qwen4_tok(qwen4_repo)
+    if env_info["has_vllm"]:
+        try:
+            qwen4_engine = _load_vllm_text_only(qwen4_repo, QWEN4_REVISION, QWEN4_GPU_MEM_UTIL)
+            backends_used["qwen4"] = f"vllm ({'FP8' if QWEN4_USE_FP8 else 'NVFP4'}, text-only)"
+        except Exception as _qwen_nvfp4_err:
+            if not QWEN4_USE_FP8:
+                print(f"[FALLBACK] Qwen4 NVFP4 failed in vLLM ({_qwen_nvfp4_err}); falling back to FP8 ({QWEN4_FP8_REPO}).", flush=True)
+                qwen4_repo = QWEN4_FP8_REPO
+                qwen4_tokenizer = _load_qwen4_tok(qwen4_repo)
+                qwen4_engine = _load_vllm_text_only(qwen4_repo, QWEN4_REVISION, min(0.72, QWEN4_GPU_MEM_UTIL + 0.10))
+                backends_used["qwen4"] = "vllm (FP8 auto-fallback, text-only)"
+            else:
+                raise
     else:
         from llama_cpp import Llama
 
@@ -594,23 +629,14 @@ def _(
     load_timings["qwen4_s"] = round(time.perf_counter() - _t0, 2)
     vram_log.append(vram_gb("after_qwen4"))
 
-    # 2. Load Teacher B: Nemotron-3.5-Bolt-E4B-BF16 (vLLM primary, transformers fallback, llama-cpp-python fallback)
+    # 2. Load Teacher B: Nemotron-3.5-Bolt-E4B-BF16 (vLLM text-only primary, transformers VLM/CausalLM fallback)
     _t0 = time.perf_counter()
     bolt_engine = None
     bolt_tokenizer = AutoTokenizer.from_pretrained(BOLT_REPO, revision=BOLT_REVISION, trust_remote_code=True, token=HF_TOKEN)
     if env_info["has_vllm"] and BOLT_PREFER_VLLM:
         try:
-            from vllm import LLM
-
-            bolt_engine = LLM(
-                model=BOLT_REPO,
-                revision=BOLT_REVISION,
-                dtype="bfloat16",
-                gpu_memory_utilization=BOLT_GPU_MEM_UTIL,
-                max_model_len=MAX_MODEL_LEN,
-                trust_remote_code=True,
-            )
-            backends_used["bolt"] = "vllm (BF16)"
+            bolt_engine = _load_vllm_text_only(BOLT_REPO, BOLT_REVISION, BOLT_GPU_MEM_UTIL, dtype="bfloat16")
+            backends_used["bolt"] = "vllm (BF16, text-only)"
         except Exception as _bolt_vllm_err:
             print(f"[FALLBACK] Bolt vLLM load failed ({_bolt_vllm_err}); falling back to transformers BF16.", flush=True)
     if bolt_engine is None:
@@ -621,30 +647,59 @@ def _(
             backends_used["bolt"] = f"llama-cpp-python fallback ({BOLT_GGUF_PATH})"
             print("[FALLBACK] vLLM unavailable -> loaded Bolt via llama-cpp-python.", flush=True)
         else:
-            bolt_engine = AutoModelForCausalLM.from_pretrained(
-                BOLT_REPO,
-                revision=BOLT_REVISION,
-                dtype=torch.bfloat16,
-                device_map="auto",
-                trust_remote_code=True,
-                token=HF_TOKEN,
-            ).eval()
+            _tf_loader = _AutoVLM if _AutoVLM is not None else AutoModelForCausalLM
+            try:
+                bolt_engine = _tf_loader.from_pretrained(
+                    BOLT_REPO,
+                    revision=BOLT_REVISION,
+                    dtype=torch.bfloat16,
+                    device_map="auto",
+                    trust_remote_code=True,
+                    token=HF_TOKEN,
+                ).eval()
+            except Exception:
+                bolt_engine = AutoModelForCausalLM.from_pretrained(
+                    BOLT_REPO,
+                    revision=BOLT_REVISION,
+                    dtype=torch.bfloat16,
+                    device_map="auto",
+                    trust_remote_code=True,
+                    token=HF_TOKEN,
+                ).eval()
             backends_used["bolt"] = "transformers (BF16 fallback)"
     load_timings["bolt_s"] = round(time.perf_counter() - _t0, 2)
     vram_log.append(vram_gb("after_bolt"))
 
-    # 3. Load Decision-8B (NVFP4 primary, BF16 switch) via transformers pipeline("decision") in accuracy mode
+    # 3. Load Decision-8B (NVFP4 primary -> auto BF16 fallback if transformers lacks modelopt NVFP4 loader)
     decision_repo = DECISION_BF16_REPO if DECISION_USE_BF16 else DECISION_NVFP4_REPO
     _t0 = time.perf_counter()
-    decision_pipe = pipeline(
-        "decision",
-        model=decision_repo,
-        revision=DECISION_REVISION,
-        trust_remote_code=True,
-        device=0,
-        dtype=torch.bfloat16,
-        token=HF_TOKEN,
-    )
+    try:
+        decision_pipe = pipeline(
+            "decision",
+            model=decision_repo,
+            revision=DECISION_REVISION,
+            trust_remote_code=True,
+            device=0,
+            dtype=torch.bfloat16,
+            token=HF_TOKEN,
+        )
+        _dec_prec = "BF16" if DECISION_USE_BF16 else "NVFP4"
+    except Exception as _dec_err:
+        if not DECISION_USE_BF16:
+            print(f"[FALLBACK] Decision NVFP4 failed ({_dec_err}); falling back to BF16 ({DECISION_BF16_REPO}).", flush=True)
+            decision_repo = DECISION_BF16_REPO
+            decision_pipe = pipeline(
+                "decision",
+                model=decision_repo,
+                revision=DECISION_REVISION,
+                trust_remote_code=True,
+                device=0,
+                dtype=torch.bfloat16,
+                token=HF_TOKEN,
+            )
+            _dec_prec = "BF16 auto-fallback"
+        else:
+            raise
     # Explicitly enable accuracy mode if exposed by the remote Decision modeling config
     _accuracy_mode_note = "default (single-question decision pass)"
     for _attr in ("mode", "decision_mode", "inference_mode"):
@@ -652,7 +707,7 @@ def _(
             setattr(decision_pipe.model.config, _attr, "accuracy")
             _accuracy_mode_note = f"model.config.{_attr}='accuracy'"
             break
-    backends_used["decision"] = f"transformers decision ({'BF16' if DECISION_USE_BF16 else 'NVFP4'}, {_accuracy_mode_note})"
+    backends_used["decision"] = f"transformers decision ({_dec_prec}, {_accuracy_mode_note})"
     load_timings["decision_s"] = round(time.perf_counter() - _t0, 2)
     vram_log.append(vram_gb("after_decision"))
 
@@ -709,17 +764,25 @@ def _(
         msgs.append({"role": "user", "content": item["prompt"]})
         return msgs
 
-    def _run_teacher(engine, tokenizer, backend_label: str, prompts: list[dict]) -> tuple[list[str], float]:
-        rendered = [
-            tokenizer.apply_chat_template(
-                _build_messages(item),
+    def _safe_render(tokenizer, msgs: list[dict]) -> str:
+        try:
+            return tokenizer.apply_chat_template(
+                msgs,
                 tools=HERMIT_TOOLS,
                 tokenize=False,
                 add_generation_prompt=True,
                 enable_thinking=True,
             )
-            for item in prompts
-        ]
+        except TypeError:
+            return tokenizer.apply_chat_template(
+                msgs,
+                tools=HERMIT_TOOLS,
+                tokenize=False,
+                add_generation_prompt=True,
+            )
+
+    def _run_teacher(engine, tokenizer, backend_label: str, prompts: list[dict]) -> tuple[list[str], float]:
+        rendered = [_safe_render(tokenizer, _build_messages(item)) for item in prompts]
         t0 = time.perf_counter()
         outputs: list[str] = []
         if backend_label.startswith("vllm"):
